@@ -1,0 +1,6 @@
+[project]
+name = "zv1-custom-lut-wifi"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["capstone==5.0.9", "pyelftools==0.33", "unicorn==2.1.4", "pyusb==1.3.1", "libusb-package>=1.0.26.3", "pycryptodomex==3.23.0", "PyYAML==6.0.3", "certifi", "requests", "ecdsa", "tlslite-ng", "asn1crypto", "pywin32; sys_platform == 'win32'", "comtypes; sys_platform == 'win32'", "axmlparserpy==0.0.4"]
+

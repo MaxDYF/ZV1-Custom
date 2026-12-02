@@ -1,0 +1,1004 @@
+diff --git a/disas/arm-a64.cc b/disas/arm-a64.cc
+index 9fa779e..e9c2a5b 100644
+--- a/disas/arm-a64.cc
++++ b/disas/arm-a64.cc
+@@ -17,6 +17,9 @@
+  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ 
++/* Modern GLib Windows headers contain C++ templates. */
++#include <glib.h>
++
+ extern "C" {
+ #include "qemu/osdep.h"
+ #include "disas/dis-asm.h"
+diff --git a/hw/arm/bionz.c b/hw/arm/bionz.c
+index 3c146fb..0361e6e 100644
+--- a/hw/arm/bionz.c
++++ b/hw/arm/bionz.c
+@@ -6,6 +6,8 @@
+ #include "hw/block/flash.h"
+ #include "hw/boards.h"
+ #include "hw/char/pl011.h"
++#include "hw/net/lan9118.h"
++#include "qapi/qapi-commands-net.h"
+ #include "hw/cpu/a9mpcore.h"
+ #include "hw/cpu/arm11mpcore.h"
+ #include "hw/hw.h"
+@@ -222,7 +224,7 @@
+ #define CXD90045_UART_BASE(i) (0xf2000000 + (i) * 0x1000)
+ #define CXD90045_NUM_UART 4
+ #define CXD90045_HWTIMER_BASE(i) (0xf2403000 + (i) * 0x100)
+-#define CXD90045_NUM_HWTIMER 4
++#define CXD90045_NUM_HWTIMER 9
+ #define CXD90045_SIO_BASE(i) (0xf2405000 + (i) * 0x200)
+ #define CXD90045_NUM_SIO 5
+ #define CXD90045_GPIO_BASE(i) (0xf2910000 + (i) * 0x100)
+@@ -984,6 +986,11 @@ static void cxd90045_init(MachineState *machine)
+     BlockBackend *drive;
+     MemoryRegion *mem;
+     DeviceState *dev;
++    DeviceState *exint;
++    DeviceState *ethernet;
++    DeviceState *ethernet_pad;
++    DeviceState *uart_gate;
++    DeviceState *usb_control;
+     Object *cpu;
+     BusState *bus;
+     qemu_irq irq[CXD90045_NUM_IRQ - CXD90045_IRQ_OFFSET];
+@@ -1024,12 +1031,36 @@ static void cxd90045_init(MachineState *machine)
+         irq[i] = qdev_get_gpio_in(dev, i);
+     }
+ 
++    /* Original kernel uses PL310 at MPCORE + 0x2000. */
++    dev = qdev_new("l2x0");
++    qdev_prop_set_bit(dev, "strict-mmio", true);
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, CXD90045_MPCORE_BASE + 0x2000);
++
++    exint = qdev_new("bionz_exint");
++    object_property_add_child(OBJECT(machine), "gpio-exint", OBJECT(exint));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(exint), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(exint), 0, CXD90045_MISCCTRL_BASE(6));
++    for (i = 0; i < 24; i++) {
++        sysbus_connect_irq(SYS_BUS_DEVICE(exint), i,
++                           irq[121 + i - CXD90045_IRQ_OFFSET]);
++    }
++
+     for (i = 0; i < CXD90045_NUM_GPIO; i++) {
+         dev = qdev_new("bionz_gpio");
+         qdev_prop_set_uint8(dev, "version", 3);
+         dev->id = g_strdup_printf("gpio%d", i);
++        object_property_add_child(OBJECT(machine), dev->id, OBJECT(dev));
+         sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
+         sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, CXD90045_GPIO_BASE(i));
++        if (i == 0 || i == 1) {
++            int pin, count = i == 0 ? 17 : 7;
++            for (pin = 0; pin < count; pin++) {
++                int route = i == 0 ? (pin == 16 ? 23 : pin) : 16 + pin;
++                sysbus_connect_irq(SYS_BUS_DEVICE(dev), pin,
++                                   qdev_get_gpio_in(exint, route));
++            }
++        }
+     }
+ 
+     dev = qdev_new("bionz_bootcon");
+@@ -1051,8 +1082,14 @@ static void cxd90045_init(MachineState *machine)
+     qdev_prop_set_drive(dev, "drive", drive);
+     qdev_realize_and_unref(dev, bus, &error_fatal);
+ 
++    uart_gate = qdev_new("bionz_uart_gate");
++    object_property_add_child(OBJECT(machine), "uart-baud-gates", OBJECT(uart_gate));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(uart_gate), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(uart_gate), 0, 0xf2a30060);
+     for (i = 0; i < CXD90045_NUM_UART; i++) {
+-        pl011_create(CXD90045_UART_BASE(i), irq[CXD90045_IRQ_UART(i) - CXD90045_IRQ_OFFSET], serial_hd(i));
++        dev = pl011_create(CXD90045_UART_BASE(i), irq[CXD90045_IRQ_UART(i) - CXD90045_IRQ_OFFSET], serial_hd(i));
++        qdev_connect_gpio_out_named(uart_gate, "baud", i,
++                                   qdev_get_gpio_in_named(dev, "baud-clock", 0));
+     }
+ 
+     for (i = 0; i < CXD90045_NUM_HWTIMER; i++) {
+@@ -1081,6 +1118,72 @@ static void cxd90045_init(MachineState *machine)
+         cxd_write_bootloader(CXD90045_BOOTROM_BASE, cxd90045_init_loader2(drive));
+     }
+ 
++    if (machine->kernel_cmdline && machine->kernel_cmdline[0]) {
++        /* Optional boot-loader kemco block; absence preserves original defaults. */
++        if (strlen(machine->kernel_cmdline) > 1021) {
++            error_report("cxd90045 kemco command line exceeds 1021 bytes");
++            exit(1);
++        }
++        char *kemco = g_strdup_printf("kemco\n%s\n*\n", machine->kernel_cmdline);
++        rom_add_blob_fixed("cmdline", kemco, strlen(kemco) + 1, 0x00103000);
++        g_free(kemco);
++    }
++
++    ethernet_pad = qdev_new("bionz_octrl_pad");
++    object_property_add_child(OBJECT(machine), "ethernet-pad", OBJECT(ethernet_pad));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(ethernet_pad), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(ethernet_pad), 0, 0xf2912040);
++    sysbus_connect_irq(SYS_BUS_DEVICE(ethernet_pad), 0,
++        qdev_get_gpio_in(DEVICE(object_resolve_path_component(OBJECT(machine), "gpio0")), 2));
++
++    /* Reuse upstream LAN9118 without any host network backend. */
++    ethernet = qdev_new(TYPE_LAN9118);
++    ethernet->id = "ethernet-cs2";
++    qdev_prop_set_uint32(ethernet, "mode_16bit", 1);
++    object_property_add_child(OBJECT(machine), "ethernet-cs2", OBJECT(ethernet));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(ethernet), &error_fatal);
++    qmp_set_link("ethernet-cs2", false, &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(ethernet), 0, 0xf9020000);
++    sysbus_connect_irq(SYS_BUS_DEVICE(ethernet), 0,
++        qdev_get_gpio_in_named(ethernet_pad, "external-drive", 0));
++    dev = qdev_new("bionz_sramc");
++    object_property_add_child(OBJECT(machine), "ethernet-sramc", OBJECT(dev));
++    object_property_set_link(OBJECT(dev), "cs2-device", OBJECT(ethernet), &error_fatal);
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0xf9003000);
++
++    usb_control = qdev_new("bionz_usb_control");
++    object_property_add_child(OBJECT(machine), "usb-control", OBJECT(usb_control));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(usb_control), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 0, 0xf2920100);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 1, 0xf29000c0);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 2, 0xf0220000);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 3, 0xf020c100);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 4, 0xf2920010);
++    sysbus_mmio_map(SYS_BUS_DEVICE(usb_control), 5, 0xf020c704);
++    sysbus_connect_irq(SYS_BUS_DEVICE(usb_control), 0, irq[230 - CXD90045_IRQ_OFFSET]);
++    sysbus_connect_irq(SYS_BUS_DEVICE(usb_control), 1, irq[231 - CXD90045_IRQ_OFFSET]);
++    dev = qdev_new("bionz_pcie_clocks");
++    object_property_set_link(OBJECT(dev), "usb-control", OBJECT(usb_control), &error_fatal);
++    object_property_add_child(OBJECT(machine), "pcie-clock-gates", OBJECT(dev));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0xf2900020);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 1, 0xf2914040);
++
++    dev = qdev_new("bionz_avbckg");
++    object_property_add_child(OBJECT(machine), "bam-clock-gates", OBJECT(dev));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0xf2800000);
++
++    dev = qdev_new("bionz_uart_crg");
++    object_property_add_child(OBJECT(machine), "uart-crg", OBJECT(dev));
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0xf2a31000);
++
++    dev = qdev_new("bionz_rstreq");
++    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
++    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, CXD90045_MISCCTRL_BASE(4));
++
+     cxd_add_const_reg("miscctrl_mode", CXD90045_MISCCTRL_BASE(1), 0x28);
+ 
+     cxd_add_const_reg("emmc0", CXD90045_SDHCI_BASE + 0x124, 0x1000000);
+@@ -1142,7 +1245,7 @@ static void cxd90045_machine_init(MachineClass *mc)
+     mc->desc = "Sony BIONZ CXD90045";
+     mc->init = cxd90045_init;
+     mc->default_cpu_type = ARM_CPU_TYPE_NAME("cortex-a5");
+-    mc->ignore_memory_transaction_failures = true;
++    mc->ignore_memory_transaction_failures = false;
+ }
+ 
+ DEFINE_MACHINE("cxd90045", cxd90045_machine_init)
+diff --git a/hw/char/pl011.c b/hw/char/pl011.c
+index 13e784f..25bcc44 100644
+--- a/hw/char/pl011.c
++++ b/hw/char/pl011.c
+@@ -179,6 +179,10 @@ static void pl011_write(void *opaque, hwaddr offset,
+ 
+     switch (offset >> 2) {
+     case 0: /* UARTDR */
++        if (!s->baud_enabled) {
++            qemu_log_mask(LOG_GUEST_ERROR, "pl011: TX while baud clock gated; FIFO/timing unsupported\n");
++            return;
++        }
+         /* ??? Check if transmitter is enabled.  */
+         ch = value;
+         /* XXX this blocks entire thread. Rewrite to use
+@@ -244,6 +248,7 @@ static int pl011_can_receive(void *opaque)
+     PL011State *s = (PL011State *)opaque;
+     int r;
+ 
++    if (!s->baud_enabled) { return 0; }
+     if (s->lcr & 0x10) {
+         r = s->read_count < 16;
+     } else {
+@@ -258,6 +263,10 @@ static void pl011_put_fifo(void *opaque, uint32_t value)
+     PL011State *s = (PL011State *)opaque;
+     int slot;
+ 
++    if (!s->baud_enabled) {
++        qemu_log_mask(LOG_GUEST_ERROR, "pl011: RX event while baud clock gated; unsupported\n");
++        return;
++    }
+     slot = s->read_pos + s->read_count;
+     if (slot >= 16)
+         slot -= 16;
+@@ -322,6 +331,13 @@ static Property pl011_properties[] = {
+     DEFINE_PROP_END_OF_LIST(),
+ };
+ 
++static void pl011_baud_clock(void *opaque, int n, int level)
++{
++    PL011State *s = opaque;
++    s->baud_enabled = !!level;
++    if (level) { qemu_chr_fe_accept_input(&s->chr); }
++}
++
+ static void pl011_init(Object *obj)
+ {
+     SysBusDevice *sbd = SYS_BUS_DEVICE(obj);
+@@ -334,6 +350,8 @@ static void pl011_init(Object *obj)
+         sysbus_init_irq(sbd, &s->irq[i]);
+     }
+ 
++    s->baud_enabled = true;
++    qdev_init_gpio_in_named(DEVICE(obj), pl011_baud_clock, "baud-clock", 1);
+     s->read_trigger = 1;
+     s->ifl = 0x12;
+     s->cr = 0x300;
+diff --git a/hw/misc/Makefile.objs b/hw/misc/Makefile.objs
+index 4e7d5c3..fa8b2c1 100644
+--- a/hw/misc/Makefile.objs
++++ b/hw/misc/Makefile.objs
+@@ -94,3 +94,21 @@ obj-$(CONFIG_MAC_VIA) += mac_via.o
+ common-obj-$(CONFIG_GRLIB) += grlib_ahb_apb_pnp.o
+ 
+ obj-$(CONFIG_AVR_POWER) += avr_power.o
++
++obj-$(CONFIG_BIONZ) += bionz_rstreq.o
++
++obj-$(CONFIG_BIONZ) += bionz_exint.o
++
++obj-$(CONFIG_BIONZ) += bionz_uart_crg.o
++
++obj-$(CONFIG_BIONZ) += bionz_avbckg.o
++
++obj-$(CONFIG_BIONZ) += bionz_sramc.o
++
++obj-$(CONFIG_BIONZ) += bionz_octrl_pad.o
++
++obj-$(CONFIG_BIONZ) += bionz_pcie_clocks.o
++
++obj-$(CONFIG_BIONZ) += bionz_uart_gate.o
++
++obj-$(CONFIG_BIONZ) += bionz_usb_control.o
+diff --git a/hw/misc/arm_l2x0.c b/hw/misc/arm_l2x0.c
+index 2066c97..1a784be 100644
+--- a/hw/misc/arm_l2x0.c
++++ b/hw/misc/arm_l2x0.c
+@@ -35,6 +35,7 @@ typedef struct L2x0State {
+     SysBusDevice parent_obj;
+ 
+     MemoryRegion iomem;
++    bool strict_mmio;
+     uint32_t cache_type;
+     uint32_t ctrl;
+     uint32_t aux_ctrl;
+@@ -156,9 +157,90 @@ static void l2x0_priv_reset(DeviceState *dev)
+     s->filter_end = 0;
+ }
+ 
++/* CXD90045 early kernel accesses, observed in the original kernel.
++ * TCG has no simulated cache lines: these exact maintenance operations
++ * complete synchronously for functional emulation, not hardware timing.
++ * Other offsets must fail instead of inheriting the legacy dummy fallback.
++ */
++static bool l2x0_strict_offset(hwaddr offset, bool write)
++{
++    switch (offset) {
++    case 0xf40: /* debug register: reset-state read only */
++    case 0x4: /* cache type, calculated without modifying configuration */
++    case 0xc00: /* address filtering start, reset disabled */
++    case 0xc04: /* address filtering end */
++    case 0x0: /* upstream emulated PL310 identity; physical revision unknown */
++        return !write;
++    case 0x100: /* control */
++    case 0x104: /* auxiliary control */
++    case 0x108: /* tag RAM latency */
++    case 0x10c: /* data RAM latency */
++    case 0x730: /* cache sync */
++    case 0x77c: /* invalidate by way */
++    case 0x7fc: /* clean and invalidate by way */
++        return true;
++    case 0x770: /* invalidate line by PA */
++    case 0x7b0: /* clean line by PA */
++    case 0x7f0: /* clean/invalidate line by PA */
++    case 0x220: /* interrupt clear, write-one-to-clear */
++        return write;
++    default:
++        return false;
++    }
++}
++
++static MemTxResult l2x0_read_attrs(void *opaque, hwaddr offset,
++                                 uint64_t *data, unsigned size, MemTxAttrs attrs)
++{
++    L2x0State *s = opaque;
++    if (s->strict_mmio &&
++        (size != 4 || !l2x0_strict_offset(offset, false))) {
++        qemu_log_mask(LOG_GUEST_ERROR, "l2x0 unsupported read offset=%x size=%u\n",
++                      (unsigned)offset, size);
++        return MEMTX_ERROR;
++    }
++    if (s->strict_mmio && offset == 0xf40) {
++        /* Limited reset-state view: debug overrides clear, SPNIDEN low.
++         * Writes are rejected; no debug-mode behavior is emulated. */
++        *data = 0;
++        return MEMTX_OK;
++    }
++    if (s->strict_mmio && offset == 0x4) {
++        uint32_t way_size = (s->aux_ctrl >> 17) & 7;
++        uint32_t associativity = (s->aux_ctrl >> 16) & 1;
++        /* Replace geometry fields, do not accumulate them across reads. */
++        *data = (s->cache_type & ~0x00740740U) |
++                (way_size << 20) | (way_size << 8) |
++                (associativity << 18) | (associativity << 6);
++        return MEMTX_OK;
++    }
++    *data = l2x0_priv_read(opaque, offset, size);
++    return MEMTX_OK;
++}
++
++static MemTxResult l2x0_write_attrs(void *opaque, hwaddr offset,
++                                  uint64_t data, unsigned size, MemTxAttrs attrs)
++{
++    L2x0State *s = opaque;
++    if (s->strict_mmio &&
++        (size != 4 || !l2x0_strict_offset(offset, true))) {
++        qemu_log_mask(LOG_GUEST_ERROR, "l2x0 unsupported write offset=%x size=%u\n",
++                      (unsigned)offset, size);
++        return MEMTX_ERROR;
++    }
++    if (s->strict_mmio && offset == 0x220) {
++        /* No cache error source exists in this functional cache-less model.
++         * Clearing reset-zero pending errors leaves the pending set empty.
++         */
++        return MEMTX_OK;
++    }
++    l2x0_priv_write(opaque, offset, data, size);
++    return MEMTX_OK;
++}
++
+ static const MemoryRegionOps l2x0_mem_ops = {
+-    .read = l2x0_priv_read,
+-    .write = l2x0_priv_write,
++    .read_with_attrs = l2x0_read_attrs,
++    .write_with_attrs = l2x0_write_attrs,
+     .endianness = DEVICE_NATIVE_ENDIAN,
+  };
+ 
+@@ -173,6 +255,7 @@ static void l2x0_priv_init(Object *obj)
+ }
+ 
+ static Property l2x0_properties[] = {
++    DEFINE_PROP_BOOL("strict-mmio", L2x0State, strict_mmio, false),
+     DEFINE_PROP_UINT32("cache-type", L2x0State, cache_type, 0x1c100100),
+     DEFINE_PROP_END_OF_LIST(),
+ };
+diff --git a/hw/misc/bionz_avbckg.c b/hw/misc/bionz_avbckg.c
+new file mode 100644
+index 0000000..96c1832
+--- /dev/null
++++ b/hw/misc/bionz_avbckg.c
+@@ -0,0 +1,36 @@
++/* Sony GPL bam.c/regs-avbckg.h functional ordered BAM clock gates.
++ * Simulated board starts both enabled; not a measured physical reset state.
++ * BAM access-monitor engine remains unimplemented and unmapped.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_AVBCKG "bionz_avbckg"
++#define BIONZ_AVBCKG(o) OBJECT_CHECK(BionzAvbCkgState,(o),TYPE_BIONZ_AVBCKG)
++typedef struct BionzAvbCkgState{SysBusDevice parent_obj;MemoryRegion iomem;bool aclk,pclk;}BionzAvbCkgState;
++static MemTxResult avbckg_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{
++ BionzAvbCkgState *s=opaque;
++ if(size==4&&(off==0||off==4)){*value=off==0?s->aclk:s->pclk;return MEMTX_OK;}
++ qemu_log_mask(LOG_GUEST_ERROR,"avbckg unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;
++}
++static MemTxResult avbckg_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{
++ BionzAvbCkgState *s=opaque;
++ if(size!=4||value>1||(off!=0&&off!=4)){goto bad;}
++ /* PCLK must exist before enabling ACLK, ACLK off before disabling PCLK. */
++ if((off==0&&value&&!s->pclk)||(off==4&&!value&&s->aclk)){goto bad;}
++ if(off==0){s->aclk=value;}else{s->pclk=value;}
++ return MEMTX_OK;
++bad:qemu_log_mask(LOG_GUEST_ERROR,"avbckg unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;
++}
++static void avbckg_reset(DeviceState *dev){BionzAvbCkgState *s=BIONZ_AVBCKG(dev);s->aclk=true;s->pclk=true;}
++static const MemoryRegionOps avbckg_ops={.read_with_attrs=avbckg_read,.write_with_attrs=avbckg_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_avbckg={.name=TYPE_BIONZ_AVBCKG,.version_id=1,.minimum_version_id=1,.fields=(VMStateField[]){VMSTATE_BOOL(aclk,BionzAvbCkgState),VMSTATE_BOOL(pclk,BionzAvbCkgState),VMSTATE_END_OF_LIST()}};
++static void avbckg_init(Object *obj){BionzAvbCkgState *s=BIONZ_AVBCKG(obj);memory_region_init_io(&s->iomem,obj,&avbckg_ops,s,TYPE_BIONZ_AVBCKG,8);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);}
++static void avbckg_class_init(ObjectClass *klass,void *data){DeviceClass *dc=DEVICE_CLASS(klass);dc->reset=avbckg_reset;dc->vmsd=&vmstate_avbckg;}
++static const TypeInfo avbckg_info={.name=TYPE_BIONZ_AVBCKG,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzAvbCkgState),.instance_init=avbckg_init,.class_init=avbckg_class_init};
++static void avbckg_register_types(void){type_register_static(&avbckg_info);}
++type_init(avbckg_register_types)
+diff --git a/hw/misc/bionz_exint.c b/hw/misc/bionz_exint.c
+new file mode 100644
+index 0000000..4e4c7f0
+--- /dev/null
++++ b/hw/misc/bionz_exint.c
+@@ -0,0 +1,84 @@
++/* Functional edge-event bridge. GPIO routing: Sony ZV-1 GPL cxd900x0.c/irqs.h.
++ * Reset selection zero and raw level low are declared simulated-board conditions,
++ * not measured ZV-1 reset values. Electrical pulse timing is not modelled.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/irq.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_EXINT "bionz_exint"
++#define BIONZ_EXINT(o) OBJECT_CHECK(BionzExintState,(o),TYPE_BIONZ_EXINT)
++typedef struct BionzExintState {
++ SysBusDevice parent_obj; MemoryRegion iomem;
++ uint32_t high_edge, low_edge, levels; qemu_irq irqs[24];
++} BionzExintState;
++static void exint_input(void *opaque, int n, int level)
++{
++ BionzExintState *s=opaque;
++ uint32_t bit=1U<<n;
++ bool old=(s->levels & bit)!=0;
++ if (old==!!level) {return;}
++ /* GPL irq_type_init and Ethernet selector formulas disagree for S16/SB.
++  * No verified wiring for routes>=16: fail on actual transition.
++  */
++ if (n>=16) {
++  qemu_log_mask(LOG_GUEST_ERROR,"exint unresolved GPIO route=%d level=%d\n",n,level);
++  return;
++ }
++ if (level) {s->levels|=bit;} else {s->levels&=~bit;}
++ if ((level && (s->high_edge & bit)) || (!level && (s->low_edge & bit))) {
++  /* Functional event consumed/latching by configured GIC edge input. */
++  qemu_set_irq(s->irqs[n],1); qemu_set_irq(s->irqs[n],0);
++ }
++}
++static MemTxResult exint_read(void *opaque, hwaddr off, uint64_t *data,
++                             unsigned size, MemTxAttrs attrs)
++{
++ qemu_log_mask(LOG_GUEST_ERROR,"exint unsupported read offset=%x size=%u\n",(unsigned)off,size);
++ return MEMTX_ERROR;
++}
++static MemTxResult exint_write(void *opaque, hwaddr off, uint64_t value,
++                              unsigned size, MemTxAttrs attrs)
++{
++ BionzExintState *s=opaque; uint32_t *reg,*other;
++ if(size!=4 || value>0xffffff) {goto bad;}
++ /* Declared reset INV/S zero. Kernel Ethernet explicitly clears these
++  * unsupported modes before selecting falling edge; setting them rejects.
++  */
++ if(off==8 || off==0x18) {return MEMTX_OK;}
++ if(off!=0x24 && off!=0x28 && off!=0x34 && off!=0x38) {goto bad;}
++ reg=off<0x30?&s->high_edge:&s->low_edge;
++ other=off<0x30?&s->low_edge:&s->high_edge;
++ if((off & 0xf)==4) {
++  /* Combined rise/fall mode not established by used kernel contract. */
++  if(value & *other) {goto bad;}
++  *reg|=value;
++ } else {*reg&=~value;}
++ return MEMTX_OK;
++bad:
++ qemu_log_mask(LOG_GUEST_ERROR,"exint unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);
++ return MEMTX_ERROR;
++}
++static void exint_reset(DeviceState *dev)
++{
++ BionzExintState *s=BIONZ_EXINT(dev); int i;
++ s->high_edge=0;s->low_edge=0;s->levels=0;
++ for(i=0;i<24;i++) {qemu_set_irq(s->irqs[i],0);}
++}
++static const MemoryRegionOps exint_ops={.read_with_attrs=exint_read,.write_with_attrs=exint_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_exint={.name=TYPE_BIONZ_EXINT,.version_id=1,.minimum_version_id=1,.fields=(VMStateField[]){VMSTATE_UINT32(high_edge,BionzExintState),VMSTATE_UINT32(low_edge,BionzExintState),VMSTATE_UINT32(levels,BionzExintState),VMSTATE_END_OF_LIST()}};
++static void exint_init(Object *obj)
++{
++ BionzExintState *s=BIONZ_EXINT(obj);int i;
++ memory_region_init_io(&s->iomem,obj,&exint_ops,s,TYPE_BIONZ_EXINT,0x40);
++ sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);
++ qdev_init_gpio_in(DEVICE(obj),exint_input,24);
++ for(i=0;i<24;i++){sysbus_init_irq(SYS_BUS_DEVICE(obj),&s->irqs[i]);}
++}
++static void exint_class_init(ObjectClass *klass,void *data)
++{DeviceClass *dc=DEVICE_CLASS(klass);dc->reset=exint_reset;dc->vmsd=&vmstate_exint;}
++static const TypeInfo exint_info={.name=TYPE_BIONZ_EXINT,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzExintState),.instance_init=exint_init,.class_init=exint_class_init};
++static void exint_register_types(void){type_register_static(&exint_info);}
++type_init(exint_register_types)
+diff --git a/hw/misc/bionz_octrl_pad.c b/hw/misc/bionz_octrl_pad.c
+new file mode 100644
+index 0000000..bfb8bc3
+--- /dev/null
++++ b/hw/misc/bionz_octrl_pad.c
+@@ -0,0 +1,44 @@
++/* Minimal GPIO0.2 pad/pull bridge. Sony GPL Ethernet PUD2_SET=up,
++ * PUD1_SET=on. External drive wins; floating-low is simulated-board choice.
++ * No electrical strength, open-drain, other OCTRL registers or pins model.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/irq.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_OCTRL_PAD "bionz_octrl_pad"
++#define BIONZ_OCTRL_PAD(o) OBJECT_CHECK(BionzOctrlPadState,(o),TYPE_BIONZ_OCTRL_PAD)
++typedef struct BionzOctrlPadState {SysBusDevice parent_obj;MemoryRegion iomem;bool pull_on,pull_up,drive_enabled,drive_known,drive_level;qemu_irq output;}BionzOctrlPadState;
++static void octrl_apply(BionzOctrlPadState *s)
++{
++ bool resolved=s->drive_enabled&&s->drive_known?s->drive_level:(s->pull_on&&s->pull_up);
++ qemu_set_irq(s->output,resolved);
++}
++static void octrl_external(void *opaque,int n,int level){BionzOctrlPadState *s=opaque;s->drive_known=true;s->drive_level=!!level;octrl_apply(s);}
++static void octrl_drive_enable(void *opaque,int n,int level){BionzOctrlPadState *s=opaque;s->drive_enabled=!!level;octrl_apply(s);}
++static MemTxResult octrl_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{
++ BionzOctrlPadState *s=opaque;
++ if(size==4&&(off==0||off==0x10)){*value=(off==0?s->pull_on:s->pull_up)?4:0;return MEMTX_OK;}
++ qemu_log_mask(LOG_GUEST_ERROR,"octrl unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;
++}
++static MemTxResult octrl_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{
++ BionzOctrlPadState *s=opaque;
++ if(size==4&&value==4&&(off==4||off==0x14)){
++  if(off==4){s->pull_on=true;}else{s->pull_up=true;}
++  octrl_apply(s);return MEMTX_OK;
++ }
++ qemu_log_mask(LOG_GUEST_ERROR,"octrl unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;
++}
++static void octrl_reset(DeviceState *dev){BionzOctrlPadState *s=BIONZ_OCTRL_PAD(dev);s->pull_on=false;s->pull_up=false;s->drive_enabled=true;octrl_apply(s);}
++static int octrl_post_load(void *opaque,int version){octrl_apply(opaque);return 0;}
++static const MemoryRegionOps octrl_ops={.read_with_attrs=octrl_read,.write_with_attrs=octrl_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_octrl={.name=TYPE_BIONZ_OCTRL_PAD,.version_id=1,.minimum_version_id=1,.post_load=octrl_post_load,.fields=(VMStateField[]){VMSTATE_BOOL(pull_on,BionzOctrlPadState),VMSTATE_BOOL(pull_up,BionzOctrlPadState),VMSTATE_BOOL(drive_enabled,BionzOctrlPadState),VMSTATE_BOOL(drive_known,BionzOctrlPadState),VMSTATE_BOOL(drive_level,BionzOctrlPadState),VMSTATE_END_OF_LIST()}};
++static void octrl_init(Object *obj){BionzOctrlPadState *s=BIONZ_OCTRL_PAD(obj);s->drive_enabled=true;memory_region_init_io(&s->iomem,obj,&octrl_ops,s,TYPE_BIONZ_OCTRL_PAD,0x1c);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);sysbus_init_irq(SYS_BUS_DEVICE(obj),&s->output);qdev_init_gpio_in_named(DEVICE(obj),octrl_external,"external-drive",1);qdev_init_gpio_in_named(DEVICE(obj),octrl_drive_enable,"drive-enable",1);}
++static void octrl_class_init(ObjectClass *klass,void *data){DeviceClass *dc=DEVICE_CLASS(klass);dc->reset=octrl_reset;dc->vmsd=&vmstate_octrl;}
++static const TypeInfo octrl_info={.name=TYPE_BIONZ_OCTRL_PAD,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzOctrlPadState),.instance_init=octrl_init,.class_init=octrl_class_init};
++static void octrl_register_types(void){type_register_static(&octrl_info);}
++type_init(octrl_register_types)
+diff --git a/hw/misc/bionz_pcie_clocks.c b/hw/misc/bionz_pcie_clocks.c
+new file mode 100644
+index 0000000..13f904f
+--- /dev/null
++++ b/hw/misc/bionz_pcie_clocks.c
+@@ -0,0 +1,64 @@
++/* Sony GPL PCIe powersave clock configuration only; no PCIe controller.
++ * Simulated board reset gates enabled/reserved zero, not camera measurement.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/qdev-properties.h"
++#include "hw/misc/bionz_usb_control.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_PCIE_CLOCKS "bionz_pcie_clocks"
++#define BIONZ_PCIE_CLOCKS(o) OBJECT_CHECK(BionzPcieClocksState,(o),TYPE_BIONZ_PCIE_CLOCKS)
++#define PCIE_BRIDGES ((1U<<18)|(1U<<21))
++#define PCIE_AXI ((1U<<24)|(1U<<20)|(1U<<28)|(1U<<22))
++typedef struct BionzPcieClocksState{SysBusDevice parent_obj;MemoryRegion ip_mmio,ref_mmio;uint32_t bridges,axi,reference;DeviceState *usb_control;}BionzPcieClocksState;
++static MemTxResult pcie_clock_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{
++ BionzPcieClocksState *s=opaque;
++ if(size==4&&(off==0||off==0x10||off==0x20)){*value=off==0?s->bridges:(off==0x10?s->axi:s->reference);if(off==0x10&&s->usb_control&&bionz_usb_control_get_aclk(s->usb_control)){*value|=1U<<14;}return MEMTX_OK;}
++ qemu_log_mask(LOG_GUEST_ERROR,"pcie_clock unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;
++}
++static MemTxResult pcie_clock_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{
++ BionzPcieClocksState *s=opaque;bool set;uint32_t a,h,r;
++ if(size!=4){goto bad;}
++ if(off==4||off==8){
++  if(value!=PCIE_BRIDGES){goto bad;}
++  if(off==8&&(s->axi||s->reference)){goto bad;}
++  s->bridges=off==4?PCIE_BRIDGES:0;return MEMTX_OK;
++ }
++ if(off==0x14||off==0x18){
++  if(value==(1U<<14)&&s->usb_control){if(!bionz_usb_control_set_aclk(s->usb_control,off==0x14)){goto bad;}return MEMTX_OK;}
++
++  if(value!=(1U<<24)&&value!=(1U<<20)&&value!=(1U<<28)&&value!=(1U<<22)){goto bad;}
++  set=off==0x14;
++  if(set&&s->bridges!=PCIE_BRIDGES){goto bad;}
++  /* Driver: ACLK before HCLK on enable; ACLK before HCLK off. */
++  a=(value==1U<<20)?1U<<24:((value==1U<<22)?1U<<28:0);
++  if(a&&((set&&!(s->axi&a))||(!set&&(s->axi&a)))){goto bad;}
++  if(set){s->axi|=value;}else{s->axi&=~value;}
++  return MEMTX_OK;
++ }
++ if(off==0x24||off==0x28){
++  if(value!=1&&value!=0x100){goto bad;}
++  a=value==1?1U<<24:1U<<28;h=value==1?1U<<20:1U<<22;r=value;
++  set=off==0x24;
++  if((set&&((s->axi&(a|h))!=(a|h)||s->bridges!=PCIE_BRIDGES))||(!set&&(s->axi&(a|h)))){goto bad;}
++  if(set){s->reference|=r;}else{s->reference&=~r;}
++  return MEMTX_OK;
++ }
++bad:qemu_log_mask(LOG_GUEST_ERROR,"pcie_clock unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;
++}
++static MemTxResult pcie_ref_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs){return pcie_clock_read(opaque,off+0x20,value,size,attrs);}
++static MemTxResult pcie_ref_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs){return pcie_clock_write(opaque,off+0x20,value,size,attrs);}
++static void pcie_clock_reset(DeviceState *dev){BionzPcieClocksState *s=BIONZ_PCIE_CLOCKS(dev);s->bridges=PCIE_BRIDGES;s->axi=PCIE_AXI;s->reference=0x101;}
++static const MemoryRegionOps pcie_ip_ops={.read_with_attrs=pcie_clock_read,.write_with_attrs=pcie_clock_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const MemoryRegionOps pcie_ref_ops={.read_with_attrs=pcie_ref_read,.write_with_attrs=pcie_ref_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_pcie_clock={.name=TYPE_BIONZ_PCIE_CLOCKS,.version_id=1,.minimum_version_id=1,.fields=(VMStateField[]){VMSTATE_UINT32(bridges,BionzPcieClocksState),VMSTATE_UINT32(axi,BionzPcieClocksState),VMSTATE_UINT32(reference,BionzPcieClocksState),VMSTATE_END_OF_LIST()}};
++static void pcie_clock_init(Object *obj){BionzPcieClocksState *s=BIONZ_PCIE_CLOCKS(obj);memory_region_init_io(&s->ip_mmio,obj,&pcie_ip_ops,s,TYPE_BIONZ_PCIE_CLOCKS".ip",0x1c);memory_region_init_io(&s->ref_mmio,obj,&pcie_ref_ops,s,TYPE_BIONZ_PCIE_CLOCKS".ref",0xc);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->ip_mmio);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->ref_mmio);}
++static Property pcie_clock_properties[]={DEFINE_PROP_LINK("usb-control",BionzPcieClocksState,usb_control,TYPE_DEVICE,DeviceState*),DEFINE_PROP_END_OF_LIST()};
++static void pcie_clock_class_init(ObjectClass *klass,void *data){DeviceClass *dc=DEVICE_CLASS(klass);dc->reset=pcie_clock_reset;dc->vmsd=&vmstate_pcie_clock;device_class_set_props(dc,pcie_clock_properties);}
++static const TypeInfo pcie_clock_info={.name=TYPE_BIONZ_PCIE_CLOCKS,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzPcieClocksState),.instance_init=pcie_clock_init,.class_init=pcie_clock_class_init};
++static void pcie_clock_register_types(void){type_register_static(&pcie_clock_info);}
++type_init(pcie_clock_register_types)
+diff --git a/hw/misc/bionz_rstreq.c b/hw/misc/bionz_rstreq.c
+new file mode 100644
+index 0000000..970b222
+--- /dev/null
++++ b/hw/misc/bionz_rstreq.c
+@@ -0,0 +1,100 @@
++/* Limited Sony CXD90045 RSTREQ enable configuration model.
++ * GPL-2.0-or-later. Register contract: Sony ZV-1 GPL regs-misc.h/core.c.
++ * No watchdog event source or external reset behavior is connected.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++
++#define TYPE_BIONZ_RSTREQ "bionz_rstreq"
++#define BIONZ_RSTREQ(obj) OBJECT_CHECK(BionzRstreqState, (obj), TYPE_BIONZ_RSTREQ)
++
++typedef struct BionzRstreqState {
++    SysBusDevice parent_obj;
++    MemoryRegion iomem;
++    bool enable_known;
++    bool enabled;
++} BionzRstreqState;
++
++static MemTxResult rstreq_read(void *opaque, hwaddr offset, uint64_t *data,
++                              unsigned size, MemTxAttrs attrs)
++{
++    /* A whole-bank initial value/status has not been established. */
++    qemu_log_mask(LOG_GUEST_ERROR, "rstreq unsupported read offset=%x size=%u\n",
++                  (unsigned)offset, size);
++    return MEMTX_ERROR;
++}
++
++static MemTxResult rstreq_write(void *opaque, hwaddr offset, uint64_t data,
++                               unsigned size, MemTxAttrs attrs)
++{
++    BionzRstreqState *s = opaque;
++    /* Only EN bit4 SET/CLR is proven. ASSERT/CPUCLR need signal semantics. */
++    if (size != 4 || (offset != 4 && offset != 8) || data != 0x10) {
++        qemu_log_mask(LOG_GUEST_ERROR,
++                      "rstreq unsupported write offset=%x size=%u value=%" PRIx64 "\n",
++                      (unsigned)offset, size, data);
++        return MEMTX_ERROR;
++    }
++    s->enabled = offset == 4;
++    s->enable_known = true;
++    return MEMTX_OK;
++}
++
++static void rstreq_reset(DeviceState *dev)
++{
++    BionzRstreqState *s = BIONZ_RSTREQ(dev);
++    /* False is only storage, not a declared hardware reset value. */
++    s->enable_known = false;
++    s->enabled = false;
++}
++
++static const MemoryRegionOps rstreq_ops = {
++    .read_with_attrs = rstreq_read,
++    .write_with_attrs = rstreq_write,
++    .endianness = DEVICE_LITTLE_ENDIAN,
++    .valid.min_access_size = 4,
++    .valid.max_access_size = 4,
++    .valid.unaligned = false,
++};
++
++static const VMStateDescription vmstate_rstreq = {
++    .name = TYPE_BIONZ_RSTREQ,
++    .version_id = 1,
++    .minimum_version_id = 1,
++    .fields = (VMStateField[]) {
++        VMSTATE_BOOL(enable_known, BionzRstreqState),
++        VMSTATE_BOOL(enabled, BionzRstreqState),
++        VMSTATE_END_OF_LIST()
++    }
++};
++
++static void rstreq_init(Object *obj)
++{
++    BionzRstreqState *s = BIONZ_RSTREQ(obj);
++    memory_region_init_io(&s->iomem, obj, &rstreq_ops, s, TYPE_BIONZ_RSTREQ, 0x10);
++    sysbus_init_mmio(SYS_BUS_DEVICE(obj), &s->iomem);
++}
++
++static void rstreq_class_init(ObjectClass *klass, void *data)
++{
++    DeviceClass *dc = DEVICE_CLASS(klass);
++    dc->reset = rstreq_reset;
++    dc->vmsd = &vmstate_rstreq;
++}
++
++static const TypeInfo rstreq_info = {
++    .name = TYPE_BIONZ_RSTREQ,
++    .parent = TYPE_SYS_BUS_DEVICE,
++    .instance_size = sizeof(BionzRstreqState),
++    .instance_init = rstreq_init,
++    .class_init = rstreq_class_init,
++};
++
++static void rstreq_register_types(void)
++{
++    type_register_static(&rstreq_info);
++}
++type_init(rstreq_register_types)
+diff --git a/hw/misc/bionz_sramc.c b/hw/misc/bionz_sramc.c
+new file mode 100644
+index 0000000..e19ddd9
+--- /dev/null
++++ b/hw/misc/bionz_sramc.c
+@@ -0,0 +1,41 @@
++/* Sony ASIC CS2 Ethernet SRAMC functional configuration.
++ * Exact GPL board values only; electrical memory-bus timing abstracted.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/qdev-properties.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_SRAMC "bionz_sramc"
++#define BIONZ_SRAMC(o) OBJECT_CHECK(BionzSramcState,(o),TYPE_BIONZ_SRAMC)
++typedef struct BionzSramcState{SysBusDevice parent_obj;MemoryRegion iomem;DeviceState *cs2_device;MemoryRegion *cs2_region;uint32_t regs[6];uint8_t known;}BionzSramcState;
++static const hwaddr sramc_offsets[]={8,0x88,0xa8,0xc8,0x108,0x128};
++static const uint32_t sramc_values[]={1,0x0010040f,0x0006030e,0x010c010c,0x00010200,0x00010200};
++static int sramc_index(hwaddr off){int n;for(n=0;n<6;n++)if(off==sramc_offsets[n])return n;return -1;}
++static void sramc_apply(BionzSramcState *s){memory_region_set_enabled(s->cs2_region,s->known==0x3f);}
++static MemTxResult sramc_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{
++ BionzSramcState *s=opaque;int n=sramc_index(off);
++ if(size==4&&n>=0&&(s->known&(1U<<n))){*value=s->regs[n];return MEMTX_OK;}
++ qemu_log_mask(LOG_GUEST_ERROR,"sramc unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;
++}
++static MemTxResult sramc_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{
++ BionzSramcState *s=opaque;int n=sramc_index(off);
++ if(size==4&&n>=0&&value==sramc_values[n]){
++  s->regs[n]=value;s->known|=1U<<n;sramc_apply(s);return MEMTX_OK;
++ }
++ qemu_log_mask(LOG_GUEST_ERROR,"sramc unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;
++}
++static void sramc_reset(DeviceState *dev){BionzSramcState *s=BIONZ_SRAMC(dev);memset(s->regs,0,sizeof(s->regs));s->known=0;sramc_apply(s);}
++static int sramc_post_load(void *opaque,int version){sramc_apply(opaque);return 0;}
++static const MemoryRegionOps sramc_ops={.read_with_attrs=sramc_read,.write_with_attrs=sramc_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_sramc={.name=TYPE_BIONZ_SRAMC,.version_id=1,.minimum_version_id=1,.post_load=sramc_post_load,.fields=(VMStateField[]){VMSTATE_UINT32_ARRAY(regs,BionzSramcState,6),VMSTATE_UINT8(known,BionzSramcState),VMSTATE_END_OF_LIST()}};
++static Property sramc_properties[]={DEFINE_PROP_LINK("cs2-device",BionzSramcState,cs2_device,TYPE_SYS_BUS_DEVICE,DeviceState*),DEFINE_PROP_END_OF_LIST()};
++static void sramc_realize(DeviceState *dev,Error **errp){BionzSramcState *s=BIONZ_SRAMC(dev);assert(s->cs2_device);s->cs2_region=sysbus_mmio_get_region(SYS_BUS_DEVICE(s->cs2_device),0);memory_region_set_enabled(s->cs2_region,false);}
++static void sramc_init(Object *obj){BionzSramcState *s=BIONZ_SRAMC(obj);memory_region_init_io(&s->iomem,obj,&sramc_ops,s,TYPE_BIONZ_SRAMC,0x12c);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);}
++static void sramc_class_init(ObjectClass *klass,void *data){DeviceClass *dc=DEVICE_CLASS(klass);dc->realize=sramc_realize;dc->reset=sramc_reset;dc->vmsd=&vmstate_sramc;device_class_set_props(dc,sramc_properties);}
++static const TypeInfo sramc_info={.name=TYPE_BIONZ_SRAMC,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzSramcState),.instance_init=sramc_init,.class_init=sramc_class_init};
++static void sramc_register_types(void){type_register_static(&sramc_info);}
++type_init(sramc_register_types)
+diff --git a/hw/misc/bionz_uart_crg.c b/hw/misc/bionz_uart_crg.c
+new file mode 100644
+index 0000000..f6bce53
+--- /dev/null
++++ b/hw/misc/bionz_uart_crg.c
+@@ -0,0 +1,56 @@
++/* Functional UART2/3 clock configuration, Sony ZV-1 GPL clock.c/regs-clk.h.
++ * No electrical clock/PL011 baud timing model. Applied48MHz is configuration.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_UART_CRG "bionz_uart_crg"
++#define BIONZ_UART_CRG(o) OBJECT_CHECK(BionzUartCrgState,(o),TYPE_BIONZ_UART_CRG)
++typedef struct BionzUartCrgState {
++ SysBusDevice parent_obj;MemoryRegion iomem;
++ uint32_t pending[2],applied[2],applied_hz[2];
++ bool pending_known[2],applied_known[2];
++} BionzUartCrgState;
++static MemTxResult uart_crg_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{
++ BionzUartCrgState *s=opaque;int n;
++ if(size!=4){goto bad;}
++ if(off==0x30){*value=0;return MEMTX_OK;}
++ if(off!=0x160&&off!=0x170){goto bad;}
++ n=off==0x170?0:1;
++ if(!s->pending_known[n]){goto bad;}
++ *value=s->pending[n];return MEMTX_OK;
++bad:qemu_log_mask(LOG_GUEST_ERROR,"uart_crg unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;
++}
++static MemTxResult uart_crg_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{
++ BionzUartCrgState *s=opaque;int n;
++ if(size!=4){goto bad;}
++ if(off==0x160||off==0x170){
++  if(value!=0xf){goto bad;}
++  n=off==0x170?0:1;s->pending[n]=value;s->pending_known[n]=true;return MEMTX_OK;
++ }
++ if(off!=0x30||value!=1){goto bad;}
++ /* Functional synchronous commit: configured channels atomically published.
++  * Unknown channels remain unknown. No fabricated divider/reset state.
++  */
++ for(n=0;n<2;n++)if(s->pending_known[n]){
++  s->applied[n]=s->pending[n];s->applied_hz[n]=48000000;s->applied_known[n]=true;
++ }
++ return MEMTX_OK;
++bad:qemu_log_mask(LOG_GUEST_ERROR,"uart_crg unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;
++}
++static void uart_crg_reset(DeviceState *dev)
++{
++ BionzUartCrgState *s=BIONZ_UART_CRG(dev);int n;
++ for(n=0;n<2;n++){s->pending[n]=0;s->applied[n]=0;s->applied_hz[n]=0;s->pending_known[n]=false;s->applied_known[n]=false;}
++}
++static const MemoryRegionOps uart_crg_ops={.read_with_attrs=uart_crg_read,.write_with_attrs=uart_crg_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_uart_crg={.name=TYPE_BIONZ_UART_CRG,.version_id=1,.minimum_version_id=1,.fields=(VMStateField[]){VMSTATE_UINT32_ARRAY(pending,BionzUartCrgState,2),VMSTATE_UINT32_ARRAY(applied,BionzUartCrgState,2),VMSTATE_UINT32_ARRAY(applied_hz,BionzUartCrgState,2),VMSTATE_BOOL_ARRAY(pending_known,BionzUartCrgState,2),VMSTATE_BOOL_ARRAY(applied_known,BionzUartCrgState,2),VMSTATE_END_OF_LIST()}};
++static void uart_crg_init(Object *obj){BionzUartCrgState *s=BIONZ_UART_CRG(obj);memory_region_init_io(&s->iomem,obj,&uart_crg_ops,s,TYPE_BIONZ_UART_CRG,0x180);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);}
++static void uart_crg_class_init(ObjectClass *klass,void *data){DeviceClass *dc=DEVICE_CLASS(klass);dc->reset=uart_crg_reset;dc->vmsd=&vmstate_uart_crg;}
++static const TypeInfo uart_crg_info={.name=TYPE_BIONZ_UART_CRG,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzUartCrgState),.instance_init=uart_crg_init,.class_init=uart_crg_class_init};
++static void uart_crg_register_types(void){type_register_static(&uart_crg_info);}
++type_init(uart_crg_register_types)
+diff --git a/hw/misc/bionz_uart_gate.c b/hw/misc/bionz_uart_gate.c
+new file mode 100644
+index 0000000..215c540
+--- /dev/null
++++ b/hw/misc/bionz_uart_gate.c
+@@ -0,0 +1,29 @@
++/* Sony GPL UART BAUD clock gates, functional only. PCLK remains enabled.
++ * Simulated handoff baud clocks enabled; not measured hardware reset.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/irq.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define TYPE_BIONZ_UART_GATE "bionz_uart_gate"
++#define BIONZ_UART_GATE(o) OBJECT_CHECK(BionzUartGateState,(o),TYPE_BIONZ_UART_GATE)
++#define UART_BAUD_MASK 0x91100000U
++typedef struct {SysBusDevice parent_obj;MemoryRegion iomem;uint32_t enabled;qemu_irq baud[4];}BionzUartGateState;
++static const unsigned uart_baud_bits[4]={20,24,28,31};
++static void uart_gate_publish(BionzUartGateState *s)
++{int i;for(i=0;i<4;i++){qemu_set_irq(s->baud[i],!!(s->enabled&(1U<<uart_baud_bits[i])));}}
++static MemTxResult uart_gate_read(void *opaque,hwaddr off,uint64_t *value,unsigned size,MemTxAttrs attrs)
++{BionzUartGateState*s=opaque;if(size==4&&off==0){*value=s->enabled;return MEMTX_OK;}qemu_log_mask(LOG_GUEST_ERROR,"uart-gate unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;}
++static MemTxResult uart_gate_write(void *opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{BionzUartGateState*s=opaque;if(size!=4||(off!=4&&off!=8)||!value||(value&~(uint64_t)UART_BAUD_MASK)||(value&(value-1))){qemu_log_mask(LOG_GUEST_ERROR,"uart-gate unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;}if(off==4){s->enabled|=value;}else{s->enabled&=~value;}uart_gate_publish(s);return MEMTX_OK;}
++static void uart_gate_reset(DeviceState *dev){BionzUartGateState*s=BIONZ_UART_GATE(dev);s->enabled=UART_BAUD_MASK;uart_gate_publish(s);}
++static int uart_gate_post_load(void *opaque,int version){uart_gate_publish(opaque);return 0;}
++static const MemoryRegionOps uart_gate_ops={.read_with_attrs=uart_gate_read,.write_with_attrs=uart_gate_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++static const VMStateDescription vmstate_uart_gate={.name=TYPE_BIONZ_UART_GATE,.version_id=1,.minimum_version_id=1,.post_load=uart_gate_post_load,.fields=(VMStateField[]){VMSTATE_UINT32(enabled,BionzUartGateState),VMSTATE_END_OF_LIST()}};
++static void uart_gate_init(Object *obj){BionzUartGateState*s=BIONZ_UART_GATE(obj);memory_region_init_io(&s->iomem,obj,&uart_gate_ops,s,TYPE_BIONZ_UART_GATE,12);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->iomem);qdev_init_gpio_out_named(DEVICE(obj),s->baud,"baud",4);}
++static void uart_gate_class_init(ObjectClass*k,void*d){DeviceClass*dc=DEVICE_CLASS(k);dc->reset=uart_gate_reset;dc->vmsd=&vmstate_uart_gate;}
++static const TypeInfo uart_gate_info={.name=TYPE_BIONZ_UART_GATE,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzUartGateState),.instance_init=uart_gate_init,.class_init=uart_gate_class_init};
++static void uart_gate_register_types(void){type_register_static(&uart_gate_info);}
++type_init(uart_gate_register_types)
+diff --git a/hw/misc/bionz_usb_control.c b/hw/misc/bionz_usb_control.c
+new file mode 100644
+index 0000000..02bb7ce
+--- /dev/null
++++ b/hw/misc/bionz_usb_control.c
+@@ -0,0 +1,74 @@
++/* Sony GPL usb_otg_probe exact no-connection clock/reset/PHY configuration.
++ * No DWC3 host/gadget transaction engine or PHY electrical timing implemented.
++ * Declared simulated handoff: reference/gate off, reset asserted, tune zero.
++ */
++#include "qemu/osdep.h"
++#include "hw/sysbus.h"
++#include "hw/irq.h"
++#include "hw/misc/bionz_usb_control.h"
++#include "migration/vmstate.h"
++#include "qemu/log.h"
++#include "qemu/module.h"
++#define USB_GCTL_DECLARED_RESET 0x30c13004U /* upstream QEMU model, not ZV1 read */
++#define TYPE_BIONZ_USB_CONTROL "bionz_usb_control"
++#define BIONZ_USB_CONTROL(o) OBJECT_CHECK(BionzUsbControlState,(o),TYPE_BIONZ_USB_CONTROL)
++typedef struct{SysBusDevice parent_obj;MemoryRegion ref_mmio,reset_mmio,additional_mmio,global_mmio,otg_mmio,dctl_mmio;qemu_irq otg_irq[2];uint32_t levels,high_edge,low_edge;uint32_t ref,released,tune,pipe,usb2,adpaddr,adpdata,gctl,dctl,reset_count;bool core_held;bool aclk,tuned,pipe_configured,lfps;}BionzUsbControlState;
++static void usb_otg_input(void*opaque,int n,int level)
++{BionzUsbControlState*s=opaque;uint32_t bit,select;bool old;if(n<0||n>1||(level!=0&&level!=1)){qemu_log_mask(LOG_GUEST_ERROR,"usb-otg unsupported input n=%d level=%d\n",n,level);return;}bit=1U<<n;select=1U<<(8+n);old=!!(s->levels&bit);if(old==!!level){return;}if(level){s->levels|=bit;}else{s->levels&=~bit;}if((level&&(s->high_edge&select))||(!level&&(s->low_edge&select))){qemu_set_irq(s->otg_irq[n],1);qemu_set_irq(s->otg_irq[n],0);}}
++static bool usb_control_accessible(BionzUsbControlState*s){return s->ref==0x10000&&(s->released&0x200)&&s->aclk;}
++bool bionz_usb_control_get_aclk(DeviceState*dev){return BIONZ_USB_CONTROL(dev)->aclk;}
++bool bionz_usb_control_set_aclk(DeviceState*dev,bool enabled)
++{BionzUsbControlState*s=BIONZ_USB_CONTROL(dev);if(enabled&&(s->ref!=0x10000||!(s->released&0x200))){return false;}if(!enabled&&s->released==0x600&&(s->pipe!=0x20000||s->usb2!=0x40)){return false;}s->aclk=enabled;return true;}
++/* Quiescent-only domain: no accepted RUN_STOP/endpoint/DMA access exists.
++ * DCTL CSFTRST resets GCTL CSR; external clocks, PHY and OTG preserved.
++ * GCTL CORESOFTRESET preserves GCTL itself and holds the modeled core.
++ */
++static bool usb_quiescent_ready(BionzUsbControlState*s)
++{return usb_control_accessible(s)&&s->released==0x600&&s->tuned&&s->pipe_configured&&s->lfps&&s->levels==2&&!s->core_held;}
++static void usb_device_reset_domain(BionzUsbControlState*s)
++{s->gctl=USB_GCTL_DECLARED_RESET;s->core_held=false;s->reset_count++;}
++/* Unified logical spaces: REF0, reset100, additional200, global20000. */
++static MemTxResult usb_control_read(void*opaque,hwaddr off,uint64_t*value,unsigned size,MemTxAttrs attrs)
++{BionzUsbControlState*s=opaque;if(size!=4){goto bad;}switch(off){case 0x40000:if(!usb_control_accessible(s)){goto bad;}*value=s->dctl;return MEMTX_OK;case 0x20010:if(!usb_control_accessible(s)){goto bad;}*value=s->gctl;return MEMTX_OK;case 0x30000:*value=s->levels;return MEMTX_OK;case 0x30030:*value=s->high_edge;return MEMTX_OK;case 0x30040:*value=s->low_edge;return MEMTX_OK;case 0:*value=s->ref;return MEMTX_OK;case 0x104:*value=s->released;return MEMTX_OK;case 0x200:if(!usb_control_accessible(s)){goto bad;}*value=s->tune;return MEMTX_OK;default:break;}bad:qemu_log_mask(LOG_GUEST_ERROR,"usb-control unsupported read offset=%x size=%u\n",(unsigned)off,size);return MEMTX_ERROR;}
++static MemTxResult usb_control_write(void*opaque,hwaddr off,uint64_t value,unsigned size,MemTxAttrs attrs)
++{BionzUsbControlState*s=opaque;if(size!=4){goto bad;}
++ switch(off){
++ case 0x40000:
++  if(value!=0x40000000||!usb_quiescent_ready(s)){goto bad;}
++  s->dctl=value;usb_device_reset_domain(s);s->dctl&=~0x40000000U;return MEMTX_OK;
++ case 0x20010:
++  if(!usb_control_accessible(s)||s->released!=0x600||s->levels!=2||value>UINT32_MAX||((value^s->gctl)&~(uint64_t)0x838)){goto bad;}
++  s->gctl=value;s->core_held=!!(value&0x800);if(s->core_held){s->dctl=0;}return MEMTX_OK;
++ case 0x30030:case 0x30040:if(value&~(uint64_t)0x300){goto bad;}if(off==0x30030){s->high_edge=value;}else{s->low_edge=value;}return MEMTX_OK;
++ case 0:if(value!=0x10000){goto bad;}s->ref=value;return MEMTX_OK;
++ case 0x104:
++  if(value==0x200&&s->ref==0x10000){s->released|=0x200;return MEMTX_OK;}
++  if(value==0x400&&usb_control_accessible(s)&&s->tuned){s->released|=0x400;return MEMTX_OK;}goto bad;
++ case 0x200:if(value!=3||!usb_control_accessible(s)){goto bad;}s->tune=value;s->tuned=true;return MEMTX_OK;
++ case 0x11280:if(value!=0x1026||!usb_control_accessible(s)||s->released!=0x600||!s->pipe_configured){goto bad;}s->adpaddr=value;return MEMTX_OK;
++ case 0x11284:if(value!=1||s->adpaddr!=0x1026||!usb_control_accessible(s)){goto bad;}s->adpdata=value;s->lfps=true;return MEMTX_OK;
++ case 0x201c0:
++  if(!usb_control_accessible(s)||s->released!=0x600){goto bad;}
++  if(value==0x11080002){s->pipe=value;s->pipe_configured=true;return MEMTX_OK;}
++  if(value==0x20000&&s->pipe_configured&&s->lfps){s->pipe=value;return MEMTX_OK;}goto bad;
++ case 0x20100:if(value!=0x40||!usb_control_accessible(s)||s->pipe!=0x20000){goto bad;}s->usb2=value;return MEMTX_OK;
++ default:break;
++ }
++ bad:qemu_log_mask(LOG_GUEST_ERROR,"usb-control unsupported write offset=%x size=%u value=%" PRIx64 "\n",(unsigned)off,size,value);return MEMTX_ERROR;}
++#define USB_REGION_HANDLERS(name,delta) \
++static MemTxResult name##_read(void*o,hwaddr a,uint64_t*v,unsigned z,MemTxAttrs t){return usb_control_read(o,a+delta,v,z,t);} \
++static MemTxResult name##_write(void*o,hwaddr a,uint64_t v,unsigned z,MemTxAttrs t){return usb_control_write(o,a+delta,v,z,t);} \
++static const MemoryRegionOps name##_ops={.read_with_attrs=name##_read,.write_with_attrs=name##_write,.endianness=DEVICE_LITTLE_ENDIAN,.valid.min_access_size=4,.valid.max_access_size=4,.valid.unaligned=false};
++USB_REGION_HANDLERS(usb_ref,0)
++USB_REGION_HANDLERS(usb_reset,0x100)
++USB_REGION_HANDLERS(usb_additional,0x200)
++USB_REGION_HANDLERS(usb_global,0x20000)
++USB_REGION_HANDLERS(usb_otg,0x30000)
++USB_REGION_HANDLERS(usb_dctl,0x40000)
++static void usb_control_reset(DeviceState*dev){BionzUsbControlState*s=BIONZ_USB_CONTROL(dev);s->ref=s->released=s->tune=s->pipe=s->usb2=s->adpaddr=s->adpdata=0;s->aclk=s->tuned=s->pipe_configured=s->lfps=false;s->gctl=USB_GCTL_DECLARED_RESET;s->dctl=s->reset_count=0;s->core_held=false;s->levels=2;s->high_edge=s->low_edge=0;qemu_set_irq(s->otg_irq[0],0);qemu_set_irq(s->otg_irq[1],0);}
++static const VMStateDescription vmstate_usb_control={.name=TYPE_BIONZ_USB_CONTROL,.version_id=3,.minimum_version_id=3,.fields=(VMStateField[]){VMSTATE_UINT32(gctl,BionzUsbControlState),VMSTATE_UINT32(dctl,BionzUsbControlState),VMSTATE_UINT32(reset_count,BionzUsbControlState),VMSTATE_BOOL(core_held,BionzUsbControlState),VMSTATE_UINT32(levels,BionzUsbControlState),VMSTATE_UINT32(high_edge,BionzUsbControlState),VMSTATE_UINT32(low_edge,BionzUsbControlState),VMSTATE_UINT32(ref,BionzUsbControlState),VMSTATE_UINT32(released,BionzUsbControlState),VMSTATE_UINT32(tune,BionzUsbControlState),VMSTATE_UINT32(pipe,BionzUsbControlState),VMSTATE_UINT32(usb2,BionzUsbControlState),VMSTATE_UINT32(adpaddr,BionzUsbControlState),VMSTATE_UINT32(adpdata,BionzUsbControlState),VMSTATE_BOOL(aclk,BionzUsbControlState),VMSTATE_BOOL(tuned,BionzUsbControlState),VMSTATE_BOOL(pipe_configured,BionzUsbControlState),VMSTATE_BOOL(lfps,BionzUsbControlState),VMSTATE_END_OF_LIST()}};
++static void usb_control_init(Object*obj){BionzUsbControlState*s=BIONZ_USB_CONTROL(obj);memory_region_init_io(&s->ref_mmio,obj,&usb_ref_ops,s,"usb-control.ref",4);memory_region_init_io(&s->reset_mmio,obj,&usb_reset_ops,s,"usb-control.reset",12);memory_region_init_io(&s->additional_mmio,obj,&usb_additional_ops,s,"usb-control.additional",0x11088);memory_region_init_io(&s->global_mmio,obj,&usb_global_ops,s,"usb-control.global",0x1c4);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->ref_mmio);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->reset_mmio);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->additional_mmio);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->global_mmio);memory_region_init_io(&s->otg_mmio,obj,&usb_otg_ops,s,"usb-control.otg",0x44);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->otg_mmio);sysbus_init_irq(SYS_BUS_DEVICE(obj),&s->otg_irq[0]);sysbus_init_irq(SYS_BUS_DEVICE(obj),&s->otg_irq[1]);qdev_init_gpio_in_named(DEVICE(obj),usb_otg_input,"otg-level",2);memory_region_init_io(&s->dctl_mmio,obj,&usb_dctl_ops,s,"usb-control.dctl",4);sysbus_init_mmio(SYS_BUS_DEVICE(obj),&s->dctl_mmio);}
++static void usb_control_class_init(ObjectClass*k,void*d){DeviceClass*dc=DEVICE_CLASS(k);dc->reset=usb_control_reset;dc->vmsd=&vmstate_usb_control;}
++static const TypeInfo usb_control_info={.name=TYPE_BIONZ_USB_CONTROL,.parent=TYPE_SYS_BUS_DEVICE,.instance_size=sizeof(BionzUsbControlState),.instance_init=usb_control_init,.class_init=usb_control_class_init};
++static void usb_control_register_types(void){type_register_static(&usb_control_info);}
++type_init(usb_control_register_types)
+diff --git a/include/hw/char/pl011.h b/include/hw/char/pl011.h
+index bed7583..8952442 100644
+--- a/include/hw/char/pl011.h
++++ b/include/hw/char/pl011.h
+@@ -30,6 +30,8 @@ typedef struct PL011State {
+     SysBusDevice parent_obj;
+ 
+     MemoryRegion iomem;
++    /* Derived from optional board clock GPIO; defaults enabled. */
++    bool baud_enabled;
+     uint32_t readbuff;
+     uint32_t flags;
+     uint32_t lcr;
+diff --git a/include/hw/misc/bionz_usb_control.h b/include/hw/misc/bionz_usb_control.h
+new file mode 100644
+index 0000000..fcc336e
+--- /dev/null
++++ b/include/hw/misc/bionz_usb_control.h
+@@ -0,0 +1,6 @@
++#ifndef HW_BIONZ_USB_CONTROL_H
++#define HW_BIONZ_USB_CONTROL_H
++#include "hw/qdev-core.h"
++bool bionz_usb_control_set_aclk(DeviceState *dev, bool enabled);
++bool bionz_usb_control_get_aclk(DeviceState *dev);
++#endif
+diff --git a/target/arm/tlb_helper.c b/target/arm/tlb_helper.c
+index b35dc8a..44b462d 100644
+--- a/target/arm/tlb_helper.c
++++ b/target/arm/tlb_helper.c
+@@ -138,6 +138,13 @@ void arm_cpu_do_transaction_failed(CPUState *cs, hwaddr physaddr,
+ 
+     /* now we have a real cpu fault */
+     cpu_restore_state(cs, retaddr, true);
++    qemu_log_mask(LOG_GUEST_ERROR,
++                  "ARM transaction failed: physical=0x%" HWADDR_PRIx
++                  " virtual=0x%" PRIx64 " size=%u access_type=%d response=%d"
++                  " restored_pc=0x%" PRIx64 " restored_lr=0x%x\n",
++                  physaddr, (uint64_t)addr, size, access_type, response,
++                  (uint64_t)(is_a64(&cpu->env) ? cpu->env.pc : cpu->env.regs[15]),
++                  cpu->env.regs[14]);
+ 
+     fi.ea = arm_extabort_type(response);
+     fi.type = ARMFault_SyncExternal;

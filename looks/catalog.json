@@ -1,0 +1,457 @@
+{
+  "schema": "zv1-look-catalog/1",
+  "selection_policy": "final passed installed update > highlight-audited retained version > corrected passing fit; noncomparable unique legacy styles retain limitations",
+  "recipes": [
+    {
+      "id": "zv1m2-st",
+      "name": "ST",
+      "source": "original-18",
+      "selection_reason": "高光回归审计要求恢复原始条目",
+      "quality_status": "audited",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "635e53c0640f88a5dc7e7996b66fcac21fb18abc16dfcf680e3c2834c826de28",
+      "file": "recipes/zv1m2-st.zvelook"
+    },
+    {
+      "id": "zv1m2-pt",
+      "name": "PT",
+      "source": "original-18",
+      "selection_reason": "高光回归审计要求恢复原始条目",
+      "quality_status": "audited",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "c8ac31a5f16b2754b3d03decf26bfa235f84d575f2f34d790a382dd264b672bb",
+      "file": "recipes/zv1m2-pt.zvelook"
+    },
+    {
+      "id": "zv1m2-nt",
+      "name": "NT",
+      "source": "original-18",
+      "selection_reason": "高光回归审计要求恢复原始条目",
+      "quality_status": "audited",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "bcaf730d797e09bb81bb5ae8ccc6c0744f91323735a0ac61fa24506c881ba7b2",
+      "file": "recipes/zv1m2-nt.zvelook"
+    },
+    {
+      "id": "zv1m2-fl",
+      "name": "FL",
+      "source": "original-18",
+      "selection_reason": "高光回归审计要求恢复原始条目",
+      "quality_status": "audited",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "bddfb6642cf983a0b34333183be94439588f463f24c4b92f7383bcbada34a517",
+      "file": "recipes/zv1m2-fl.zvelook"
+    },
+    {
+      "id": "sony-fl2",
+      "name": "FL2",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "c23468fc4e3e1ecab659acc2c36d674c6e60f2aacd54ad4db19c69c5bb1aa8a6",
+      "file": "recipes/sony-fl2.zvelook"
+    },
+    {
+      "id": "sony-fl3",
+      "name": "FL3",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "eada977e2f90b457f21f0cdf7a197673cf906f13df390ad152200db45424e407",
+      "file": "recipes/sony-fl3.zvelook"
+    },
+    {
+      "id": "zv1m2-in",
+      "name": "IN",
+      "source": "original-18",
+      "selection_reason": "高光回归审计要求恢复原始条目",
+      "quality_status": "audited",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "b007371109443158ccc6d3bebb267bd2841d3d9111d6674567528fc97d095e83",
+      "file": "recipes/zv1m2-in.zvelook"
+    },
+    {
+      "id": "zv1m2-sh",
+      "name": "SH",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "7b1f9c3c6e4ec632e7f2d7c19e79852ab40106cb7969647ae9281a7e3d525adc",
+      "file": "recipes/zv1m2-sh.zvelook"
+    },
+    {
+      "id": "fuji-cc",
+      "name": "ClassicChrome",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "07303eb744e5f3be129331abcd1e0267bfb829dc8e3cab208a996e11f52d38d7",
+      "file": "recipes/fuji-cc.zvelook"
+    },
+    {
+      "id": "fuji-nc",
+      "name": "ClassicNeg",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "f0152d4a9e512dd2ee2991893fd0b5a46a04be488076c95e41bb32f98eebb557",
+      "file": "recipes/fuji-nc.zvelook"
+    },
+    {
+      "id": "fuji-nn",
+      "name": "NostalgicNeg",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "909af20131ae07c753d547d2e62d85bcf032d9da6b038e1df4eef86f3af55f07",
+      "file": "recipes/fuji-nn.zvelook"
+    },
+    {
+      "id": "fuji-astia",
+      "name": "Astia",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "5480bbdb659f3259ba3583ce3b1819fb6322c8f6907ba6103c49a5404ba67e82",
+      "file": "recipes/fuji-astia.zvelook"
+    },
+    {
+      "id": "fuji-velvia",
+      "name": "Velvia",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "fc04f9978b33b94ad6587927bed4f2ff4565c1ec8b0cc9a69a3bed3ce7921115",
+      "file": "recipes/fuji-velvia.zvelook"
+    },
+    {
+      "id": "fuji-pnhi",
+      "name": "ProNegHi",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "bf196b22ed5cbc70edf7919df5e8a406eaede114c3e92426141384e34a6467ce",
+      "file": "recipes/fuji-pnhi.zvelook"
+    },
+    {
+      "id": "fuji-pnstd",
+      "name": "ProNegStd",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "74909e221ad001ef1df3cd83e72301975a364efe3b73c30b5941034bf17aac3f",
+      "file": "recipes/fuji-pnstd.zvelook"
+    },
+    {
+      "id": "fuji-provia",
+      "name": "Provia",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "f75fe2ff487089444f99f0013b1ad009c0f8540a481721731c6d1a8257c42d0b",
+      "file": "recipes/fuji-provia.zvelook"
+    },
+    {
+      "id": "ricoh-gr-pos",
+      "name": "GR_Positive",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "b1e4ae9c9a5631e3062d4e5f586febc7d6aec35cce14e29966bd4f4ff84d57cb",
+      "file": "recipes/ricoh-gr-pos.zvelook"
+    },
+    {
+      "id": "ricoh-gr-neg",
+      "name": "GR_Negative",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "0e2aec2e808d7808141911a19668175d24a19ddd26a98c229cdeb5efd09074c1",
+      "file": "recipes/ricoh-gr-neg.zvelook"
+    },
+    {
+      "id": "hncs-canon",
+      "name": "Hncs Canon",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "ca81d94bdc965bfa25393d17556caaa4869e0a3cdf9859dd6b3b3f3d153d162f",
+      "file": "recipes/hncs-canon.zvelook"
+    },
+    {
+      "id": "hncs-fuji-astia",
+      "name": "Hncs Fuji Astia",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "059a5674301d4462b9433f62332271087f44dbb1ee4590071d985e12b203356b",
+      "file": "recipes/hncs-fuji-astia.zvelook"
+    },
+    {
+      "id": "hncs-fuji-classic-chrome",
+      "name": "Hncs Fuji Classic Chrome",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "ff04fc66717468e9b97de1cda8abf122aac501b6870b6922e4d28a772c8872cb",
+      "file": "recipes/hncs-fuji-classic-chrome.zvelook"
+    },
+    {
+      "id": "hncs-fuji-classic-negative",
+      "name": "Hncs Fuji Classic Negative",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "d25e427fc5831da1020fa05f92c8b3a44f9d74511561038f73ab8a6251b3f22c",
+      "file": "recipes/hncs-fuji-classic-negative.zvelook"
+    },
+    {
+      "id": "hncs-fuji-eterna-bleach-bypass",
+      "name": "Hncs Fuji Eterna Bleach Bypass",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "79597e075e528dcd1b21d2c530b52c9d55a9fa170a59ed35186c3d3e1ca54317",
+      "file": "recipes/hncs-fuji-eterna-bleach-bypass.zvelook"
+    },
+    {
+      "id": "hncs-fuji-eterna-cinema",
+      "name": "Hncs Fuji Eterna Cinema",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "53c7505696fddbac88ec378be0c7e7936f98365b8daf0bb346951e21c58a627e",
+      "file": "recipes/hncs-fuji-eterna-cinema.zvelook"
+    },
+    {
+      "id": "hncs-fuji-pro-neg-hi",
+      "name": "Hncs Fuji Pro Neg Hi",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "5fc31546457da7ff860c0a5769a071a776ed463e33d996f77ecc2e83c49210b5",
+      "file": "recipes/hncs-fuji-pro-neg-hi.zvelook"
+    },
+    {
+      "id": "hncs-fuji-pro-neg-std",
+      "name": "Hncs Fuji Pro Neg Std",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "5e8dd818a5dc3c46076297e7d4dd7cba50ef12f684af2270e6cf1ae29d5cf3a1",
+      "file": "recipes/hncs-fuji-pro-neg-std.zvelook"
+    },
+    {
+      "id": "hncs-fuji-reala-ace",
+      "name": "Hncs Fuji Reala Ace",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "24ccd0bd0a8250dec8a5ad5e419641640a02a0590cc4b7c37ccea072ba69f876",
+      "file": "recipes/hncs-fuji-reala-ace.zvelook"
+    },
+    {
+      "id": "hncs-hasselblad",
+      "name": "HNCS",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "088555fe1c04d5e8199262165bf7c3baaf4acaaa1ddf68f3caf8ad9ab9934d9d",
+      "file": "recipes/hncs-hasselblad.zvelook"
+    },
+    {
+      "id": "hncs-leica",
+      "name": "Hncs Leica",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "6f63bd307c31fb0fc002e15cd63fdd1c142ca9d8ab4c82fd9a3fca94d2ea608d",
+      "file": "recipes/hncs-leica.zvelook"
+    },
+    {
+      "id": "hncs-nikon",
+      "name": "Hncs Nikon",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "50ab62ed3a14a12505459ad68c3d3a8e7816aecfde7537fafba70259cc75fb9b",
+      "file": "recipes/hncs-nikon.zvelook"
+    },
+    {
+      "id": "hncs-olympus",
+      "name": "Hncs Olympus",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "a91d9fd58b732d2dfa73a36e2ba937ee77bd1805e2439c2a3c2c4b62d1b21e88",
+      "file": "recipes/hncs-olympus.zvelook"
+    },
+    {
+      "id": "hncs-panasonic",
+      "name": "Hncs Panasonic",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "1c031703633ea178d93d45855862f6178c56bb121417122523114a29271b7d2c",
+      "file": "recipes/hncs-panasonic.zvelook"
+    },
+    {
+      "id": "hncs-pentax",
+      "name": "Hncs Pentax",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "72c539645187acee3b95eb9d99d504fc554d315c54ba3f39f1c645df718e422d",
+      "file": "recipes/hncs-pentax.zvelook"
+    },
+    {
+      "id": "hncs-phaseone",
+      "name": "Hncs Phaseone",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "5288aff05f6c75f7ee4a20fe35622ecdb76e59bf0e8c72d3b71696b15f6c2cd4",
+      "file": "recipes/hncs-phaseone.zvelook"
+    },
+    {
+      "id": "hncs-ricoh-gr",
+      "name": "Hncs Ricoh Gr",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "c07ae0ca7e687ccb38091adc0cac1b05bbc65b3fb6e3c22b6e937b2d0b9e4f96",
+      "file": "recipes/hncs-ricoh-gr.zvelook"
+    },
+    {
+      "id": "hncs-sigma",
+      "name": "Hncs Sigma",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "a7daad0a892309ad54fa2b96a4d36b2643c9196b07522cd056d6c339494127e2",
+      "file": "recipes/hncs-sigma.zvelook"
+    },
+    {
+      "id": "hncs-sony",
+      "name": "Hncs Sony",
+      "source": "hncs-imports",
+      "selection_reason": "该风格仅有一份原生配方；后续审计指出局部算子无法由固定 LUT 完整表达",
+      "quality_status": "limited_not_default",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "1b08d8e80c56c109d62dcb23cc4e6ceb49273a911b452d2aa82bafd5f6503d56",
+      "file": "recipes/hncs-sony.zvelook"
+    },
+    {
+      "id": "sigma-bf-rich",
+      "name": "Sigma Rich",
+      "source": "redo-v2/rich",
+      "selection_reason": "中性 RAW 输入重拟合，两种模型验收通过",
+      "quality_status": "offline_passed",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "e7475fd64e3d0b779f64476be86c01a94a1299eea686f0594fd8400730ca9c5d",
+      "file": "recipes/sigma-bf-rich.zvelook"
+    },
+    {
+      "id": "sigma-fp2-powder-blue",
+      "name": "Sigma PowderBlue",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "3ac7ba7d2446e29fbbcd00e23248b59251673169fdf0f85a99fdb715cb64dd3e",
+      "file": "recipes/sigma-fp2-powder-blue.zvelook"
+    },
+    {
+      "id": "sigma-fp2-warm-gold",
+      "name": "Sigma WarmGold",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "33352144319e5470e0d37e88beee7b501d11715dbf1678f3a96c0df00493b799",
+      "file": "recipes/sigma-fp2-warm-gold.zvelook"
+    },
+    {
+      "id": "sigma-fp2-forest-green",
+      "name": "Sigma ForestGreen",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "ee35f1f9ecace1b703504d7c5f98d9405478e40053d93dbe1d349e5395289b51",
+      "file": "recipes/sigma-fp2-forest-green.zvelook"
+    },
+    {
+      "id": "sigma-fp2-teal-orange",
+      "name": "Sigma Teal&Orange",
+      "source": "installed-five-look-update-20261129",
+      "selection_reason": "最终安装包：13 款保留高光审计结果，Sigma 四款和 HNCS 使用最终通过评估版本",
+      "quality_status": "installed_bundle",
+      "physical_colour_accuracy_verified": false,
+      "entry_sha256": "5b0e8eab4cd423d6f140cce53ce80ce1a8282056e7a016335d847e21a3b42d6c",
+      "file": "recipes/sigma-fp2-teal-orange.zvelook"
+    }
+  ],
+  "aliases": {
+    "sigma-bf-powder-blue": "sigma-fp2-powder-blue",
+    "sigma-bf-warm-gold": "sigma-fp2-warm-gold",
+    "sigma-bf-teal-orange": "sigma-fp2-teal-orange",
+    "hncs-fuji-nostalgic-neg": "hncs-fuji-classic-chrome"
+  },
+  "default_selection": [
+    "sony-fl2",
+    "sony-fl3",
+    "zv1m2-sh",
+    "fuji-cc",
+    "fuji-nc",
+    "fuji-nn",
+    "fuji-astia",
+    "fuji-velvia",
+    "fuji-pnhi",
+    "fuji-pnstd",
+    "fuji-provia",
+    "ricoh-gr-pos",
+    "ricoh-gr-neg",
+    "hncs-hasselblad",
+    "sigma-fp2-powder-blue",
+    "sigma-fp2-warm-gold",
+    "sigma-fp2-forest-green",
+    "sigma-fp2-teal-orange"
+  ],
+  "limits": {
+    "camera_slots": 18,
+    "catalog_is_not_all_slots": true
+  },
+  "excluded": "Original photos, RAW, TIFF, DCP, XMP, cube targets, training intermediate files, failed superseded variants"
+}

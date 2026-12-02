@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-02",
+  "camera_accessed": false,
+  "firmware_in_release": false,
+  "default_bundle_sha256": "28deb06100d71a27661a420aaebc8b398fb99f017f9578f9923595f88a22f9f6",
+  "default_bundle_matches_last_installed": true,
+  "lut_imaging": [
+    "upstream_catalog_and_color_arithmetic",
+    "four_site_patch_install",
+    "four_site_readback_fault_rollback",
+    "four_site_original_mismatch_rejection",
+    "photo_stock_vs_patched_bypass_abi",
+    "coord_stock_vs_patched_bypass_abi",
+    "grid_stock_vs_patched_bypass",
+    "preview_stock_vs_patched_bypass",
+    "read_only_diagnostic_match_mismatch_and_missing_symbol",
+    "control_real_arm_bundle_crc_index_apply_and_off"
+  ],
+  "lut_loader_scenarios": 33,
+  "lut_menu_cases": [
+    "open native view 32",
+    "19 leaf rows",
+    "saved cursor",
+    "visible row bounds",
+    "off",
+    "preview switch",
+    "save stable look ID",
+    "restore native row table",
+    "cancel drafts",
+    "failed save retains prior selection"
+  ],
+  "native_loader": {
+    "status": "native_loader_qemu_passed",
+    "markers": {
+      "ENV_OK": true,
+      "CHILD_OK": true,
+      "GLOBAL_OK": true,
+      "GLOBAL_CHILD_OK": true,
+      "DISABLE_OK": true,
+      "IM_FORK_OK": true,
+      "GUARD_OK": true,
+      "ROLLBACK_OK": true,
+      "CHECK_COMPLETE": true
+    },
+    "qemu_exit_code": 0,
+    "preload_sha256": "4b9114241657f2ca615861370343edb1b432fe73d5281f461d32d4c18e636e59",
+    "scope": "Sony ld-2.11.2 + original BusyBox, unchanged upstream preload, disabled/guarded static boot; no native camera application or kernel module",
+    "camera_written": false
+  },
+  "wifi_menu_cases": 259,
+  "wifi_gate_cases": 4,
+  "wifi_arm_helper_cases": 16,
+  "wifi_transaction_cases": 6,
+  "scope_limits": [
+    "No new physical camera installation",
+    "QEMU run uses existing matched Windows executable; fresh full QEMU source build not exercised",
+    "New standalone WBI/rollback/disable wrappers not tested on hardware",
+    "Colour metrics are historical offline evidence, not newly measured ZV-1 accuracy"
+  ]
+}

@@ -1,0 +1,329 @@
+{
+  "previous_18_decisions": [
+    {
+      "id": "zv1m2-st",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: first_channel_white advanced",
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: first_channel_white advanced",
+        "nonlinear: all_channels_white advanced",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "zv1m2-pt",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: first_channel_white advanced",
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: first_channel_white advanced",
+        "nonlinear: all_channels_white advanced",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "zv1m2-nt",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: first_channel_white advanced",
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: first_channel_white advanced",
+        "nonlinear: all_channels_white advanced",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "zv1m2-fl",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: first_channel_white advanced",
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: first_channel_white advanced"
+      ]
+    },
+    {
+      "id": "sony-fl2",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: first_channel_white advanced",
+        "linear: all_channels_white advanced",
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: first_channel_white advanced",
+        "nonlinear: all_channels_white advanced"
+      ]
+    },
+    {
+      "id": "sony-fl3",
+      "disposition": "keep_current",
+      "regressions": []
+    },
+    {
+      "id": "zv1m2-in",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "zv1m2-sh",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "fuji-cc",
+      "disposition": "keep_current",
+      "regressions": []
+    },
+    {
+      "id": "fuji-nc",
+      "disposition": "keep_current",
+      "regressions": []
+    },
+    {
+      "id": "fuji-nn",
+      "disposition": "keep_current",
+      "regressions": []
+    },
+    {
+      "id": "fuji-astia",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "fuji-velvia",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "fuji-pnhi",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "fuji-pnstd",
+      "disposition": "keep_current",
+      "regressions": []
+    },
+    {
+      "id": "fuji-provia",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "ricoh-gr-pos",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    },
+    {
+      "id": "ricoh-gr-neg",
+      "disposition": "restore_pristine_highlight_regression",
+      "regressions": [
+        "linear: highlight RGB changed >2 codes",
+        "nonlinear: highlight RGB changed >2 codes"
+      ]
+    }
+  ],
+  "legacy_hncs": [
+    {
+      "id": "hncs-hasselblad",
+      "disposition": "rebuild_global_variant",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-leica",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-canon",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-nikon",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-olympus",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-panasonic",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-pentax",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-phaseone",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-ricoh-gr",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-sigma",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-sony",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-fuji-astia",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    },
+    {
+      "id": "hncs-fuji-classic-chrome",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-fuji-classic-negative",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    },
+    {
+      "id": "hncs-fuji-eterna-bleach-bypass",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    },
+    {
+      "id": "hncs-fuji-eterna-cinema",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    },
+    {
+      "id": "hncs-fuji-nostalgic-neg",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-fuji-pro-neg-hi",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": true
+    },
+    {
+      "id": "hncs-fuji-pro-neg-std",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    },
+    {
+      "id": "hncs-fuji-reala-ace",
+      "disposition": "quarantined_not_selected",
+      "source_has_spatial_operation": false
+    }
+  ],
+  "sigma": [
+    {
+      "id": "sigma-fp2-powder-blue",
+      "passed": true,
+      "desktop_holdout": {
+        "count": 5391,
+        "rgb_mae": 0.005006480973924084,
+        "rgb_p95": 0.019785131315623924,
+        "rgb_max": 0.144416089707312,
+        "de00_mean": 1.0497924426336096,
+        "de00_p95": 2.8527323254915284,
+        "de00_shadow_mean": 1.7683621355558807,
+        "de00_neutral_mean": 0.4072814292941755,
+        "unit": "RGB in 0..1; CIEDE2000 on sRGB D65 Lab",
+        "physical_camera_test": false
+      }
+    },
+    {
+      "id": "sigma-fp2-warm-gold",
+      "passed": true,
+      "desktop_holdout": {
+        "count": 5391,
+        "rgb_mae": 0.0036633355220042707,
+        "rgb_p95": 0.01134549132051503,
+        "rgb_max": 0.09263484036638057,
+        "de00_mean": 0.7642752651720681,
+        "de00_p95": 1.7880300120839352,
+        "de00_shadow_mean": 0.8799128970194617,
+        "de00_neutral_mean": 1.603011084833783,
+        "unit": "RGB in 0..1; CIEDE2000 on sRGB D65 Lab",
+        "physical_camera_test": false
+      }
+    },
+    {
+      "id": "sigma-fp2-teal-orange",
+      "passed": true,
+      "desktop_holdout": {
+        "count": 5391,
+        "rgb_mae": 0.004583805994996967,
+        "rgb_p95": 0.016999120218650132,
+        "rgb_max": 0.12547146740823903,
+        "de00_mean": 0.8354469618611816,
+        "de00_p95": 1.952526499054989,
+        "de00_shadow_mean": 1.0138159731253118,
+        "de00_neutral_mean": 0.9413422209400842,
+        "unit": "RGB in 0..1; CIEDE2000 on sRGB D65 Lab",
+        "physical_camera_test": false
+      }
+    },
+    {
+      "id": "sigma-fp2-forest-green",
+      "passed": true,
+      "desktop_holdout": {
+        "count": 5391,
+        "rgb_mae": 0.0037245553774316637,
+        "rgb_p95": 0.012748978474815289,
+        "rgb_max": 0.06747299086284736,
+        "de00_mean": 0.8596107547392726,
+        "de00_p95": 2.332131723181892,
+        "de00_shadow_mean": 1.1412111868292891,
+        "de00_neutral_mean": 0.8987478050030113,
+        "unit": "RGB in 0..1; CIEDE2000 on sRGB D65 Lab",
+        "physical_camera_test": false
+      }
+    }
+  ],
+  "hncs": {
+    "passed": true,
+    "desktop_chart": {
+      "count": 24,
+      "rgb_mae": 0.0012923671180899753,
+      "rgb_p95": 0.005174497742491681,
+      "rgb_max": 0.008229332767314967,
+      "de00_mean": 0.2064771113692523,
+      "de00_p95": 0.6705402490083662,
+      "de00_shadow_mean": 0.18173871294273888,
+      "de00_neutral_mean": 0.47464243920076465,
+      "unit": "RGB in 0..1; CIEDE2000 on sRGB D65 Lab",
+      "physical_camera_test": false
+    },
+    "chart_max_de00": 0.8409478303268659
+  }
+}
