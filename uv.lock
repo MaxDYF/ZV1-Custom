@@ -439,7 +439,7 @@ wheels = [
 ]
 
 [[package]]
-name = "zv1-custom-lut-wifi"
+name = "zv1-custom"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [

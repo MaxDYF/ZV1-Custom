@@ -1,0 +1,573 @@
+{
+  "schema": "zv1-ai-workflow/1",
+  "project": "ZV1-Custom",
+  "target": {
+    "model": "ZV-1",
+    "generation": "first-gen",
+    "firmware_version": "2.01",
+    "version_string": "29114_04.2021031701",
+    "wifi_supported_countries": [
+      "CN"
+    ],
+    "wifi_factory_properties": {
+      "0x01070316": "54",
+      "0x01071c54": "00",
+      "0x00a5000b": "09",
+      "0x00a5000c": "09"
+    },
+    "usb_pids": {
+      "msc": "054c:0c1a",
+      "service": "054c:0336",
+      "mtp": "054c:0c1b"
+    },
+    "min_disk_gib": 12,
+    "windows_usb_driver_tool": {
+      "path": "tools/wdi/x64/wdi-simple.exe",
+      "required_for": "windows_hardware_operations",
+      "upstream": "https://github.com/pbatard/libwdi",
+      "embedded_driver_type": "libusb0 (--type 1)",
+      "requires_admin_pwsh": true,
+      "not_required_on": "linux"
+    }
+  },
+  "verified_hashes": {
+    "av-cam.bin": {
+      "sha256": "48db9510ba1ae2e21b68b2db932755de1e6b83c47f6be084e18eddacd85912aa"
+    },
+    "viewUnified2.so": {
+      "sha256": "6df626f5ea17970ddd48aeca52eeb924d119b22b8ed491ee643c907b033a840e"
+    },
+    "CautionConfig.so_factory": {
+      "bytes": 16453532,
+      "sha256": "5b0152c3c936a26b2638023916bc739e2ec54804240296fe8f16af36d22cd11a"
+    },
+    "CautionConfig.so_patched": {
+      "bytes": 16453532,
+      "sha256": "34ff075845b6b897ed6b0af7e310d209ea7d4eb8ac9afbcedcddabd45823367f"
+    },
+    "ud_wbi_drop.elf": {
+      "bytes": 6200,
+      "sha256": "f2a5b27a0c11d55a612d61e61e82c55278efb744052ecb8ec2cbbd8851d0ea6e"
+    }
+  },
+  "invariants": [
+    "version.txt must equal 29114_04.2021031701; stop immediately on any mismatch",
+    "LUT uses freestanding upstream preload (no libc/libdl/dlopen), plugin-owned 12 KiB arena, View 32, max 18 slots",
+    "Native Sony loader QEMU test (test_zv1_lut_loader_qemu.py) is mandatory for LUT; Unicorn cannot replace QEMU",
+    "Windows Python --qemu must point to a Windows .exe; WSL ELF QEMU must run from inside WSL with Linux paths",
+    "Wi-Fi supports CN mainland only with CautionConfig.so 0xCAFB00 15->0B and properties 01071C54=01, A5000B=02, A5000C=16; model selector 0x01070316 stays 54",
+    "/tmp is persistent FAT on ZV-1, not RAM; temporary helpers go only into verified tmpfs /tmp_network",
+    "Never read /proc or /sys pseudo-files via Sony FileControl (st_size mismatch can abort camera) and never cat the eMMC ext_csd proc entry",
+    "Never run two USB agents concurrently; always restore Windows USB drivers in finally via scripts/restore_camera_drivers.ps1",
+    "On timeout, disconnect, or error, stop automatic retries and read back device/transaction state before acting",
+    "installed_waiting_for_activation and verified_waiting_for_restart are not final success; physical cold start and owner verification are required"
+  ],
+  "intake_fields": [
+    {
+      "id": "requested_features",
+      "question": "安装目标（LUT / 5GHz Wi-Fi / 两者 / 仅离线准备 / 更换LUT / 停用或回退）",
+      "required_when": "always"
+    },
+    {
+      "id": "firmware_input_path",
+      "question": "本地合法持有的 ZV-1 2.01 官方固件 DAT 文件路径",
+      "required_when": "firmware/zv1-2.01 missing"
+    },
+    {
+      "id": "country_code",
+      "question": "相机实际使用国家/地区（当前仅支持 CN，不能用主机时区代替）",
+      "required_when": "wifi selected"
+    },
+    {
+      "id": "lut_selection",
+      "question": "LUT 配方选择（默认 original18 原项目 18 款，另有 sigma4 / fuji12 或指定 1..18 个 ID；若选 limited_not_default 需确认已知局限）",
+      "required_when": "lut selected"
+    },
+    {
+      "id": "host_os_and_qemu",
+      "question": "主机系统环境（Windows PS7+WSL 或 Linux）、wdi-simple.exe（Windows实机）与匹配 QEMU 路径",
+      "required_when": "always"
+    },
+    {
+      "id": "hardware_authorization",
+      "question": "明确的硬件操作授权范围（离线准备 vs 备份/RAM预检/持久写入/有效WBI写入）",
+      "required_when": "always"
+    },
+    {
+      "id": "wifi_owner_statement",
+      "question": "机主对 Wi-Fi 写入范围（0xCAFB00 15->0B 与三项属性，不含 WBI）的真实授权原文",
+      "required_when": "wifi hardware write authorized"
+    }
+  ],
+  "recommended_combined_order": [
+    "offline_both",
+    "shared_double_backup_preflight_second",
+    "lut_install_and_cold_start_1_verify",
+    "wifi_install_and_cold_start_2_verify"
+  ],
+  "stages": [
+    {
+      "id": "host_setup",
+      "applies_to": [
+        "lut",
+        "wifi",
+        "both",
+        "offline"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "common": [
+          "uv sync --locked",
+          "uv run python tools/setup_sources.py",
+          "uv run python tools/doctor.py"
+        ]
+      },
+      "expected_artifacts": [
+        "tools/Sony-PMCA-RE",
+        "tools/fwtool"
+      ],
+      "success_assertions": [
+        "all commands exit 0",
+        "doctor.py reports imports == 'passed'",
+        "free disk space >= 12 GiB"
+      ],
+      "stop_conditions": [
+        "dirty pinned dependency checkout",
+        "missing Python 3.11+ or ARM toolchain"
+      ]
+    },
+    {
+      "id": "firmware_unpack",
+      "applies_to": [
+        "lut",
+        "wifi",
+        "both",
+        "offline"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "common": [
+          "uv run python tools/fwtool/fwtool.py unpack -f \"<firmware_dat_path>\" -o firmware/zv1-2.01"
+        ]
+      },
+      "expected_artifacts": [
+        "firmware/zv1-2.01/firmware.tar_unpacked/0300_partconf/partinf.conf",
+        "firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/av-cam.bin",
+        "firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin",
+        "firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha7_unpacked/version.txt",
+        "firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha15_unpacked/lib/viewUnified2.so",
+        "firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha15_unpacked/lib/CautionConfig.so",
+        "firmware/zv1-2.01/updater.img_unpacked/bin/ud_wbi_drop.elf"
+      ],
+      "success_assertions": [
+        "version.txt == '29114_04.2021031701'",
+        "av-cam.bin, viewUnified2.so, CautionConfig.so, ud_wbi_drop.elf SHA-256 match verified_hashes"
+      ],
+      "stop_conditions": [
+        "unrecognized firmware DAT",
+        "version or SHA-256 mismatch"
+      ]
+    },
+    {
+      "id": "lut_pack_and_build",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "default_18": [
+          "uv run python tools/build/pack_builtin.py",
+          "uv run python tools/build/pack_catalog.py --pack original18",
+          "uv run python tools/build/build_all_lut.py"
+        ],
+        "custom_ids": [
+          "uv run python tools/build/pack_builtin.py",
+          "uv run python tools/build/pack_catalog.py --ids <id1> <id2> ...",
+          "uv run python tools/build/build_all_lut.py"
+        ]
+      },
+      "expected_artifacts": [
+        "private/looks.bin",
+        "build_out/zv1-lut-upstream/prebuilt/zvc_fl4.ko",
+        "build_out/zv1-lut-upstream/prebuilt/style_menu.bin",
+        "build_out/zv1-lut-upstream/prebuilt/lut_view.bin",
+        "build_out/zv1-lut-upstream/prebuilt/zve10_looks.bin",
+        "build_out/zv1-lut-upstream/prebuilt/zvc_boot.elf",
+        "build_out/zv1-lut-upstream/prebuilt/libzvc_preload.so",
+        "build_out/zv1-lut-upstream/arm-tests.json",
+        "build_out/zv1-lut-upstream/ui-tests.json"
+      ],
+      "success_assertions": [
+        "all commands exit 0",
+        "arm-tests.json status == 'upstream_arm_boot_cases_passed'",
+        "ui-tests.json status == 'arm_menu_logic_passed'"
+      ],
+      "stop_conditions": [
+        "more than 18 recipes requested",
+        "limited_not_default selected without explicit owner acknowledgment and --include-limited",
+        "any ARM or UI test failure"
+      ]
+    },
+    {
+      "id": "lut_native_loader_qemu",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "linux_or_wsl": [
+          "uv run python tools/qemu/test_lcd_service_qemu.py --qemu work/qemu/build/arm-softmmu/qemu-system-arm --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin",
+          "uv run python tools/qemu/test_lcd_process_lifecycle.py --qemu work/qemu/build/arm-softmmu/qemu-system-arm --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin",
+          "uv run python tools/qemu/test_lcd_network_suspend.py --qemu work/qemu/build/arm-softmmu/qemu-system-arm --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin"
+        ],
+        "windows": [
+          "uv run python tools/qemu/test_lcd_service_qemu.py --qemu <windows_qemu_system_arm_exe> --qemu-bin-dir <windows_qemu_dll_dir> --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin",
+          "uv run python tools/qemu/test_lcd_process_lifecycle.py --qemu <windows_qemu_system_arm_exe> --qemu-bin-dir <windows_qemu_dll_dir> --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin",
+          "uv run python tools/qemu/test_lcd_network_suspend.py --qemu <windows_qemu_system_arm_exe> --qemu-bin-dir <windows_qemu_dll_dir> --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin"
+        ]
+      },
+      "expected_artifacts": [
+        "build_out/zv1-lut-upstream/loader-qemu/result.json",
+        "build_out/lut-library-qemu/result.json",
+        "build_out/lcd-service-qemu/result.json",
+        "build_out/lcd-process-regression/investigation.json",
+        "build_out/lcd-network-regression/review.json"
+      ],
+      "success_assertions": [
+        "status == 'native_loader_qemu_passed'",
+        "LCD status == 'lcd_service_arm_qemu_passed' with matching boot and source hashes",
+        "LCD process status == 'lcd_process_lifecycle_passed' with matching boot/source hashes; no full hardware power-cycle claim",
+        "library status == 'qemu_arm_mixed_catalog_passed' with matching source and module hashes",
+        "all 9 markers true (ENV_OK, CHILD_OK, GLOBAL_OK, GLOBAL_CHILD_OK, DISABLE_OK, IM_FORK_OK, GUARD_OK, ROLLBACK_OK, CHECK_COMPLETE)",
+        "qemu_exit_code == 0",
+        "Network status == 'lcd_native_network_suspend_passed', calibration off/on 20 cycles each, matching boot/preload/source hashes"
+      ],
+      "stop_conditions": [
+        "QEMU lacks cxd90045 support",
+        "WSL ELF passed to Windows Python",
+        "any marker false or non-zero exit"
+      ]
+    },
+    {
+      "id": "lut_review",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "common": [
+          "uv run python tools/build/review_lut.py"
+        ]
+      },
+      "expected_artifacts": [
+        "build_out/zv1-lut-upstream/install-review.json"
+      ],
+      "success_assertions": [
+        "install-review.json status == 'upstream_chain_reviewed'",
+        "files_sha256 matches prebuilt payloads"
+      ],
+      "stop_conditions": [
+        "evidence hash mismatch"
+      ]
+    },
+    {
+      "id": "wifi_build_and_offline_tests",
+      "applies_to": [
+        "lut",
+        "wifi",
+        "both"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": false,
+      "commands": {
+        "common": [
+          "uv run python tools/build/build_wifi.py"
+        ]
+      },
+      "expected_artifacts": [
+        "build_out/wifi/candidate.json",
+        "build_out/wifi/patch.arm",
+        "build_out/wifi/restore.arm"
+      ],
+      "success_assertions": [
+        "command exits 0 (259 menu cases, 4 gate cases, 16 ARM helper tests, 6 transaction tests passed)",
+        "candidate.json helper_emulation_passed == true"
+      ],
+      "stop_conditions": [
+        "any offline helper or transaction test fails"
+      ]
+    },
+    {
+      "id": "shared_double_backup",
+      "applies_to": [
+        "lut",
+        "wifi",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "windows_precheck": [
+          "Test-Path tools/wdi/x64/wdi-simple.exe",
+          "([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)"
+        ],
+        "windows_driver_prep": [
+          "New-Item -ItemType Directory -Force logs | Out-Null",
+          "pwsh -File scripts/set_camera_usb_driver.ps1 -Action install -CameraPid 0C1A -InstallMethod wdi"
+        ],
+        "session_host": [
+          "uv run python tools/wifi/preflight.py preflight-second"
+        ],
+        "session_requests_sequential": [
+          "uv run python tools/wifi/request.py build_out/wifi/preflight-second inspect",
+          "uv run python tools/wifi/request.py build_out/wifi/preflight-second snapshots",
+          "uv run python tools/wifi/request.py build_out/wifi/preflight-second backup --timeout 7200",
+          "uv run python tools/wifi/request.py build_out/wifi/preflight-second close"
+        ],
+        "post_session_review": [
+          "uv run python tools/wifi/review_backups.py"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ]
+      },
+      "exit_code_2_action": "Camera switched to service PID 054c:0336. Run: pwsh -File scripts/set_camera_usb_driver.ps1 -Action install -CameraPid 0336 -InstallMethod wdi, then restart preflight.py with a fresh directory name (final successful backup must live at build_out/wifi/preflight-second).",
+      "expected_artifacts": [
+        "build_out/wifi/preflight-second/state.json",
+        "build_out/wifi/preflight-second/backup-differences-reviewed.json"
+      ],
+      "success_assertions": [
+        "preflight state == 'closed', terminal_disabled == true, service_returned == true",
+        "review_backups.py no_unexplained_differences == true, all_other_partitions_byte_identical == true, only_changed_file in [null, '/setting/.etools']"
+      ],
+      "stop_conditions": [
+        "missing tools/wdi/x64/wdi-simple.exe or non-Administrator PowerShell 7 on Windows",
+        "camera properties differ from 54 / 00 / 09 / 09",
+        "differences outside /setting/.etools or B0/B1/WBI copies differ"
+      ]
+    },
+    {
+      "id": "lut_probe_and_ram_preflight",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "common": [
+          "uv run python tools/flash/probe_zv1_lut.py --pmca-root tools/Sony-PMCA-RE --research-root . --gate-module build_out/zv1-lut/zv1_lut_probe.ko --output private/lut-probe-01",
+          "uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root . --pmca-root tools/Sony-PMCA-RE --review build_out/zv1-lut-upstream/install-review.json --live-snapshots build_out/wifi/preflight-second --output private/lut-preflight-01 --preflight-only"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ]
+      },
+      "expected_artifacts": [
+        "private/lut-probe-01/result.json",
+        "private/lut-preflight-01/result.json"
+      ],
+      "success_assertions": [
+        "probe status == 'success' and LIRO adr == 1666998272",
+        "preflight status == 'preflight_passed', native_preload_check_passed == true, terminal_disabled == true"
+      ],
+      "stop_conditions": [
+        "original bytes, LIRO, or /tmp_network tmpfs check fails",
+        "RAM preload check fails"
+      ]
+    },
+    {
+      "id": "lut_persistent_install",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "common": [
+          "uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root . --pmca-root tools/Sony-PMCA-RE --review build_out/zv1-lut-upstream/install-review.json --backup-evidence private/lut-preflight-01 --output private/lut-install-01"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ]
+      },
+      "expected_artifacts": [
+        "private/lut-install-01/result.json"
+      ],
+      "success_assertions": [
+        "status == 'installed_waiting_for_activation'",
+        "persistent_install_completed == true",
+        "terminal_disabled == true"
+      ],
+      "stop_conditions": [
+        "timeout or disconnect (preserve evidence and read back state; never auto-retry)"
+      ]
+    },
+    {
+      "id": "lut_cold_start_and_owner_verify",
+      "applies_to": [
+        "lut",
+        "both"
+      ],
+      "requires_camera": false,
+      "requires_owner_authorization": true,
+      "commands": {
+        "owner_steps": [
+          "Confirm USB driver restored to USBSTOR / usbstor.inf",
+          "Disconnect USB, power off camera, wait for access lamp off, remove battery ~30s, reinsert battery and power on",
+          "Verify native 7th Custom cyan-bar icon and 3 pages (1/3 自定义 LUT / 2/3 屏幕色彩 / 3/3 屏幕精调, 6 rows each, no Back rows), View 32 custom wireframe belt badges + 7 params + shortcuts, dual-step LCD calibration + hardware MENU step-back/auto-commit, and fixed exposure/WB JPEG capture & decode",
+          "Record exact owner confirmation and package SHA-256 in private/activation.json"
+        ]
+      },
+      "expected_artifacts": [
+        "private/activation.json"
+      ],
+      "success_assertions": [
+        "owner explicitly confirmed cold-start menu and JPEG path"
+      ],
+      "stop_conditions": [
+        "owner has not completed physical verification"
+      ]
+    },
+    {
+      "id": "wifi_wbi_gate",
+      "applies_to": [
+        "wifi",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "read_only": [
+          "uv run python tools/flash/wbi.py --output private/wbi-status-01"
+        ],
+        "write_only_if_valid_and_authorized": [
+          "uv run python tools/flash/wbi.py --output private/wbi-invalidate-01 --write"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ]
+      },
+      "expected_artifacts": [
+        "private/wbi-status-01/result.json"
+      ],
+      "success_assertions": [
+        "status in ['already_invalid', 'header_only_verified']"
+      ],
+      "stop_conditions": [
+        "status == 'valid_wbi_requires_explicit_write' without explicit owner WBI write authorization",
+        "unknown WBI header or non-header bytes changed"
+      ]
+    },
+    {
+      "id": "wifi_scope_and_persistent_install",
+      "applies_to": [
+        "wifi",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "confirm_scope": [
+          "uv run python tools/wifi/confirm_scope.py --country CN --owner-statement \"<exact_owner_statement>\""
+        ],
+        "session_host": [
+          "uv run python tools/wifi/apply_session.py install-01 --owner-authorized-write"
+        ],
+        "session_requests_sequential": [
+          "uv run python tools/wifi/request.py build_out/wifi/install-01 review",
+          "uv run python tools/wifi/request.py build_out/wifi/install-01 apply --timeout 600",
+          "uv run python tools/wifi/request.py build_out/wifi/install-01 review",
+          "uv run python tools/wifi/request.py build_out/wifi/install-01 close"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ]
+      },
+      "expected_artifacts": [
+        "build_out/wifi/owner-confirmation.json",
+        "build_out/wifi/install-01/transaction.json",
+        "build_out/wifi/install-01/state.json"
+      ],
+      "success_assertions": [
+        "transaction reports verified_waiting_for_restart",
+        "patched CautionConfig.so SHA-256 == 34ff075845b6b897ed6b0af7e310d209ea7d4eb8ac9afbcedcddabd45823367f with single diff at 0xCAFB00",
+        "/usr remounted ro, RAM helper removed, session closed safely"
+      ],
+      "stop_conditions": [
+        "pre-apply review shows unexpected library bytes or properties",
+        "timeout or apply error (stop and inspect state/transaction; never auto-retry)"
+      ]
+    },
+    {
+      "id": "wifi_cold_start_and_postboot_verify",
+      "applies_to": [
+        "wifi",
+        "both"
+      ],
+      "requires_camera": true,
+      "requires_owner_authorization": true,
+      "commands": {
+        "owner_cold_start": [
+          "Restore USB drivers, disconnect USB, power off, remove battery ~30s, reinsert and power on",
+          "Confirm Network -> Wi-Fi Settings -> Frequency Band shows 2.4GHz / 5GHz"
+        ],
+        "session_host": [
+          "uv run python tools/wifi/verify_session.py verify-01"
+        ],
+        "session_requests_sequential": [
+          "uv run python tools/wifi/request.py build_out/wifi/verify-01 menu",
+          "uv run python tools/wifi/request.py build_out/wifi/verify-01 properties",
+          "uv run python tools/wifi/request.py build_out/wifi/verify-01 radio --query country",
+          "uv run python tools/wifi/request.py build_out/wifi/verify-01 radio --query chanspec",
+          "uv run python tools/wifi/request.py build_out/wifi/verify-01 close"
+        ],
+        "windows_driver_restore_finally": [
+          "pwsh -File scripts/restore_camera_drivers.ps1"
+        ],
+        "owner_functional_check": [
+          "Select 5GHz on camera, connect smartphone, transfer one photo, and report result"
+        ]
+      },
+      "expected_artifacts": [
+        "build_out/wifi/verify-01/state.json"
+      ],
+      "success_assertions": [
+        "menu returns type == 'Type01' and count == 5",
+        "properties match 54 / 01 / 02 / 16",
+        "owner confirms 5GHz smartphone connection and photo transfer"
+      ],
+      "stop_conditions": [
+        "old TypeYF/4 menu persists (check WBI and boot logs; do not blindly re-patch)"
+      ]
+    }
+  ],
+  "summary_output": {
+    "path": "private/installation-summary.json",
+    "required_fields": [
+      "model",
+      "version",
+      "requested_features",
+      "package_sha256",
+      "offline_tests",
+      "backup_paths",
+      "backup_comparison",
+      "persistent_write_result",
+      "wbi_result",
+      "terminal_closed",
+      "driver_restored",
+      "owner_cold_start_confirmation",
+      "owner_function_confirmation",
+      "unverified_items"
+    ]
+  }
+}

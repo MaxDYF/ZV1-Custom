@@ -1,0 +1,64 @@
+{
+  "schema": "zv1-builtin-packs/1",
+  "default": "original18",
+  "active_slot_limit": 18,
+  "packs": [
+    {
+      "id": "original18",
+      "name": "原项目18款",
+      "files": [
+        "builtin/original18/zv1m2-st.zvelook",
+        "builtin/original18/zv1m2-pt.zvelook",
+        "builtin/original18/zv1m2-nt.zvelook",
+        "builtin/original18/zv1m2-fl.zvelook",
+        "builtin/original18/sony-fl2.zvelook",
+        "builtin/original18/sony-fl3.zvelook",
+        "builtin/original18/zv1m2-in.zvelook",
+        "builtin/original18/zv1m2-sh.zvelook",
+        "builtin/original18/fuji-cc.zvelook",
+        "builtin/original18/fuji-nc.zvelook",
+        "builtin/original18/fuji-nn.zvelook",
+        "builtin/original18/fuji-astia.zvelook",
+        "builtin/original18/fuji-velvia.zvelook",
+        "builtin/original18/fuji-pnhi.zvelook",
+        "builtin/original18/fuji-pnstd.zvelook",
+        "builtin/original18/fuji-provia.zvelook",
+        "builtin/original18/ricoh-gr-pos.zvelook",
+        "builtin/original18/ricoh-gr-neg.zvelook"
+      ],
+      "sha256": "abf3ed6a4b7782c868f46ff52cedcae5fd1e7b3ec52614d0a990158c29f96c3a",
+      "upstream_commit": "660c5dcb35c15c13299cb2c5d87329a7c3354427"
+    },
+    {
+      "id": "sigma4",
+      "name": "适马4款",
+      "files": [
+        "recipes/sigma-fp2-powder-blue.zvelook",
+        "recipes/sigma-fp2-warm-gold.zvelook",
+        "recipes/sigma-fp2-forest-green.zvelook",
+        "recipes/sigma-fp2-teal-orange.zvelook"
+      ],
+      "sha256": "beb392a8be789e68c2198ed898e7615f7640b47db5048f3f26632a8fe235b14c"
+    },
+    {
+      "id": "fuji12",
+      "name": "富士12款",
+      "files": [
+        "builtin/fuji12/fuji-cc.zvelook",
+        "builtin/fuji12/fuji-nc.zvelook",
+        "builtin/fuji12/fuji-nn.zvelook",
+        "builtin/fuji12/fuji-astia.zvelook",
+        "builtin/fuji12/fuji-velvia.zvelook",
+        "builtin/fuji12/fuji-pnhi.zvelook",
+        "builtin/fuji12/fuji-pnstd.zvelook",
+        "builtin/fuji12/fuji-provia.zvelook",
+        "builtin/fuji12/fuji-reala.zvelook",
+        "builtin/fuji12/fuji-eterna.zvelook",
+        "builtin/fuji12/fuji-ebb.zvelook",
+        "builtin/fuji12/fuji-acros.zvelook"
+      ],
+      "sha256": "8a71838f68fc9b69922213906e0de8635283a6bfd343b1a372fb67ee8efe92e3",
+      "upstream_commit": "660c5dcb35c15c13299cb2c5d87329a7c3354427"
+    }
+  ]
+}

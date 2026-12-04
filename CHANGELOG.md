@@ -1,0 +1,43 @@
+[← 项目首页](README.md) · [文档中心](docs/README.md) · [记录归档](docs/records/README.md)
+
+# 更新日志（Changelog）
+
+本页按时间倒序记录 **ZV1-Custom（第一代 Sony ZV-1 · 固件 `2.01` / `29114_04.2021031701`）** 的主要功能演进、故障排查与实机验收里程碑。所有原始数据、哈希与验证边界以对应档案及 [verification.json](docs/verification.json) 为准。
+
+---
+
+## 2026-12-05 — 网络休眠冲突正式修复（现行版本）
+
+- **生产修复**：将校色后台服务与菜单客户端的单实例/事务互斥从 `/tmp_network` 文件锁迁移至抽象 `AF_UNIX/SOCK_DGRAM` 地址，不再占用原厂网络模块需要卸载的 `/tmp_network` tmpfs；目录重新挂载后由存活服务用自有原厂基准补建状态与恢复记录。
+- **离线验证**：`tools/qemu/test_lcd_network_suspend.py` 加载原厂 `libInfraNetInitializer.so` 卸载路径原始 ARM/Thumb 指令，通过校色开/关各 20 轮真实 Linux `umount` 回归，并与 199 键原厂 UI 回放、20 个 RAM 检查点共同通过 `review_lut.py` 审核。
+- **本机写入与反馈**：受控写入 boot（`b47dca39...`）与 preload（`cc8e1532...`），独立会话完成 SHA-256/内容回读、用户 LUT 与参数保留及 `USBSTOR` 驱动恢复；机主随后确认“问题修复了”（状态记录为 `owner_confirmed_issue_resolved`）。
+- **诚实边界**：本机确认不等于完整硬件电源仿真、精确开关机循环次数测量、仪器级 LCD 色准或长期稳定性保证；MTF2 触控仍未接入。
+- **详细档案**：[2026-12-05 网络休眠正式修复记录](docs/records/2026-12-05-network-suspend-fix.md) · [verification.json](docs/verification.json)
+
+---
+
+## 2026-12-04 — 网络休眠冲突定位、第一轮生命周期修复与菜单性能优化（历史归档）
+
+> [!NOTE]
+> 以下为 2026-12-05 正式修复前的定位、试验与历史失败包档案，原始失败边界完整保留。
+
+- **网络休眠冲突调查**：在 QEMU 中复现原厂网络卸载因 `/tmp_network/zvc-lcd.service.lock` 句柄连续返回 50 次 `EBUSY` 的缺陷，并通过抽象 Unix socket 实验原型验证可行性。见 [网络休眠冲突调查](docs/records/2026-12-04-network-suspend-investigation.md)。
+- **第一轮生命周期修复（实机未通过）**：将 MENU 拦截收窄至 `viewUnified2.so + 0x2DBBD4`，引入 SIGHUP/SIGINT/SIGTERM 退出、写入前恢复记录、`boot_id` 绑定与 `runtime.guard`；但该版刷入真机后多次开关机仍复现迟滞（关闭校色后约第 5 次仍复现），已停用并由 2026-12-05 正式修复替代。见 [生命周期修复记录](docs/records/2026-12-04-lifecycle-fix.md)。
+- **原性能版故障调查**：针对原性能版在 QEMU 进程测试中复现缺失 SIGTERM 清理、跨异常重启基准重建 `-117` 及 `kill(pid, 0)` 对暂停进程盲区，同时明确 QEMU 看门狗观测配置边界。见 [2026-12-04 故障调查报告](docs/records/2026-12-04-incident.md)。
+- **菜单性能候选版优化基准**：消除菜单根节点、校色双页及徽标查找中的重复文件读取与 `mprotect` 调用（仅统计离线 ARM 工作负载指令数与系统调用次数，不代表整机开机耗时）。见 [菜单性能基准记录](docs/records/2026-12-04-menu-performance.md)。
+
+---
+
+## 2026-11-29 — 原生 5GHz Wi-Fi（CN）与 18 款混合 LUT 实机验收
+
+- **5GHz Wi-Fi 解锁**：验证中国大陆（`CN`）配置下 `CautionConfig.so` 偏移 `0xCAFB00` (`15→0B`) 与三项属性（`01071C54=01` / `A5000B=02` / `A5000C=16`，保持机型属性 `0x01070316=54`），真机启用 `Type01 / count=5` 菜单，完成手机 5GHz 连接与照片传输（读数 `XR/76`、`161/80`；吞吐量与路由器关联未测）。
+- **混合 18 款 LUT 批次**：完成 `installed-five-look-update-20261129` 实机安装包记录（保留于 [已适配 LUT 目录](looks/README.md)）。
+- **详细档案**：[ZV-1 成功经验与已验证边界](docs/experience.md)
+
+---
+
+## 2026-11-28 — ZV-1 2.01 自定义 LUT 第 7 标签首次冷启动验收
+
+- 确立 freestanding `libzvc_preload.so`（无 `libc`/`libdl` 依赖）→ 静态 `zvc_boot.elf` → 插件自有 12 KiB 菜单空间 → View 32 挂钩与 4 处成像偏移路线；否定早期引发 `PC=0` 的 `dlopen` 方案。
+- 完成真机 RAM 测试与首次冷启动验收：原生第 7 标签出现，View 32、切换滤镜与固定曝光/白平衡 JPEG 成像路径通过。
+- **详细档案**：[ZV-1 成功经验与已验证边界](docs/experience.md) · [原有适配方法](docs/adaptation-method.md)

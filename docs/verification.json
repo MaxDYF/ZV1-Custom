@@ -1,9 +1,9 @@
 {
-  "date": "2026-12-02",
-  "camera_accessed": false,
+  "date": "2026-12-05",
+  "camera_accessed": true,
   "firmware_in_release": false,
-  "default_bundle_sha256": "28deb06100d71a27661a420aaebc8b398fb99f017f9578f9923595f88a22f9f6",
-  "default_bundle_matches_last_installed": true,
+  "default_bundle_sha256": "abf3ed6a4b7782c868f46ff52cedcae5fd1e7b3ec52614d0a990158c29f96c3a",
+  "default_bundle_matches_last_installed": false,
   "lut_imaging": [
     "upstream_catalog_and_color_arithmetic",
     "four_site_patch_install",
@@ -16,7 +16,7 @@
     "read_only_diagnostic_match_mismatch_and_missing_symbol",
     "control_real_arm_bundle_crc_index_apply_and_off"
   ],
-  "lut_loader_scenarios": 33,
+  "lut_loader_scenarios": 46,
   "lut_menu_cases": [
     "open native view 32",
     "19 leaf rows",
@@ -27,7 +27,18 @@
     "save stable look ID",
     "restore native row table",
     "cancel drafts",
-    "failed save retains prior selection"
+    "failed save retains prior selection",
+    "native passthrough",
+    "active dashboard live values",
+    "off-state dashboard guidance",
+    "live in-place pack refresh",
+    "view32 save error isolation",
+    "cold-start notice persists across view32",
+    "3-page native top tab",
+    "hardware MENU step-back",
+    "4-brand slot removal and defaults",
+    "MENU auto-commit hot update",
+    "custom RGBA4444 icon hook"
   ],
   "native_loader": {
     "status": "native_loader_qemu_passed",
@@ -43,18 +54,45 @@
       "CHECK_COMPLETE": true
     },
     "qemu_exit_code": 0,
-    "preload_sha256": "4b9114241657f2ca615861370343edb1b432fe73d5281f461d32d4c18e636e59",
+    "preload_sha256": "cc8e1532dbc4421dc3d25ce31cda291772a9e1c08c01ac100d754915901830cc",
     "scope": "Sony ld-2.11.2 + original BusyBox, unchanged upstream preload, disabled/guarded static boot; no native camera application or kernel module",
     "camera_written": false
   },
+  "lcd_service_qemu_passed": true,
+  "lut_library_qemu_passed": true,
+  "qemu_ui_preview_frames": 345,
   "wifi_menu_cases": 259,
   "wifi_gate_cases": 4,
   "wifi_arm_helper_cases": 16,
   "wifi_transaction_cases": 6,
   "scope_limits": [
-    "No new physical camera installation",
-    "QEMU run uses existing matched Windows executable; fresh full QEMU source build not exercised",
-    "New standalone WBI/rollback/disable wrappers not tested on hardware",
-    "Colour metrics are historical offline evidence, not newly measured ZV-1 accuracy"
-  ]
+    "Owner confirms the reported issue resolved on this camera; no exact cycle count or itemized acceptance results supplied",
+    "QEMU exercises factory network unmount code with real Linux syscalls; message IPC and VPH are adapted fixtures, not full Sony power hardware",
+    "MTF2 full-screen touch navigation remains unported",
+    "Long-term stability, instrumented LCD colour accuracy and external-output isolation are not established by this owner report",
+    "Standalone WBI/rollback/disable wrappers remain distinct from the controlled scripts used in this installation",
+    "Historical failure records remain valid for their earlier packages"
+  ],
+  "network_suspend_repair": {
+    "status": "offline_network_suspend_fix_verified",
+    "boot_sha256": "b47dca39c743feb6359bb22704312deac81bd69878acf3c6ef170595a5f94216",
+    "preload_sha256": "cc8e1532dbc4421dc3d25ce31cda291772a9e1c08c01ac100d754915901830cc",
+    "native_unmount_cycles": {
+      "off": 20,
+      "on": 20
+    },
+    "native_ui_keys": 199,
+    "functional_ram_checkpoints": 20,
+    "full_power_cycle_emulated": false
+  },
+  "hardware_feedback": {
+    "date": "2026-12-05",
+    "status": "owner_confirmed_issue_resolved",
+    "owner_statement": "问题修复了。",
+    "files_readback_verified": true,
+    "user_lut_and_configuration_preserved": true,
+    "usb_driver_restored": true,
+    "power_cycle_count": null,
+    "individual_checklist_separately_reported": false
+  }
 }

@@ -5,6 +5,12 @@ ROOT=Path(__file__).resolve().parents[2]/'build_out/wifi';REPO=ROOT.parents[1]
 sys.path.insert(0,str(REPO/'tools/fwtool'))
 from fwtool.archive.fat import readFat
 P=ROOT/'preflight-second';state=json.loads((P/'state.json').read_text())
+from backup_integrity import verify_copies
+if state.get('state')!='closed' or not state.get('terminal_disabled') or not state.get('service_returned'):
+    raise ValueError('Backup session must be closed before review')
+for device,size in [('/dev/nflashaB0',4194304),('/dev/nflashaB1',4194304),('/dev/nflasha5',62914560)]:
+    verify_copies(P,state['backups'][device],size)
+verify_copies(P,state['backups']['/dev/nflasha'],1954545664,identical=False)
 records=state['backups']['/dev/nflasha']['copies'];size=1954545664
 paths=[P/r['file'] for r in records]
 for path,r in zip(paths,records):

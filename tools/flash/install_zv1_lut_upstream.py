@@ -29,6 +29,8 @@ def main():
     p.add_argument('--preflight-only',action='store_true')
     p.add_argument('--backup-evidence',type=Path)
     p.add_argument('--live-snapshots',type=Path)
+    p.add_argument('--upgrade-from',type=Path,help='Reviewed known previous generation; requires disabled cold start')
+    p.add_argument('--disable-receipt',type=Path,help='Verified disable result for this installation')
     a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False)
     package=a.root/'build_out/zv1-lut-upstream'
     upstream=a.root/'vendor/custom-lut'
@@ -55,13 +57,21 @@ def main():
     loader=json.loads((package/'loader-qemu/result.json').read_text())
     review=json.loads(a.review.read_text())
     hashes={name:sha(data) for name,data in files.items()}
+    upgrade=None
+    if bool(a.upgrade_from) != bool(a.disable_receipt):
+        raise ValueError('Upgrade review and disable receipt must be provided together')
+    if a.upgrade_from:
+        from zv1_upgrade import validate,verify_files,verify_disable_receipt,verify_offline_tests,verify_wifi,verify_installed_files
+        verify_offline_tests(a.root)
+        upgrade=validate(json.loads(a.upgrade_from.read_text()),hashes)
+        verify_disable_receipt(a.disable_receipt,upgrade)
     if arm.get('status')!='upstream_arm_boot_cases_passed' or arm.get('files_sha256')!=hashes:
         raise ValueError('Matching ARM loader checks required')
     if ui.get('status')!='arm_menu_logic_passed' or ui.get('lut_view_sha256')!=hashes['lut_view.bin']:
         raise ValueError('Matching menu logic checks required')
     if loader.get('status')!='native_loader_qemu_passed' or loader.get('preload_sha256')!=hashes['libzvc_preload.so']:
         raise ValueError('Matching original Sony loader tests required')
-    if not a.preflight_only and (review.get('status')!='upstream_chain_reviewed' or review.get('files_sha256')!=hashes):
+    if (not a.preflight_only or upgrade) and (review.get('status')!='upstream_chain_reviewed' or review.get('files_sha256')!=hashes):
         raise ValueError('Matching upstream-chain review required')
     profile=json.loads((package/'profile.json').read_text())
     if not profile.get('uses_owned_menu_arena') or profile.get('native_zero_region_overwritten') is not False:
@@ -150,6 +160,16 @@ def main():
             for path,size in BLOCK_SIZES.items():
                 if devices.get(path.rsplit('/',1)[-1])!=size:raise ValueError('Camera partition geometry mismatch: '+path)
             if sections['WBI_GEOMETRY'].split()!=['252:5','180224','122880']:raise ValueError('Unexpected WBI geometry')
+            if upgrade:
+                devprobe.set_terminal(camera,True)
+                for _ in range(20):
+                    if not camera.dev.readTerminal():break
+                verify_files(adapter,upgrade)
+                if adapter.digest('/setting/zvc/zvc.disable')!=md5(b''):
+                    raise ValueError('Upgrade requires the verified empty disable marker and a cold start')
+                verify_wifi(camera,adapter)
+                result['upgrade_review_sha256']=sha(a.upgrade_from.read_bytes())
+                devprobe.set_terminal(camera,False)
             # No shell execution occurs between each pair of raw backups.
             result['backups']={}
             backup_paths=('/dev/nflasha','/dev/nflashaB0','/dev/nflashaB1','/dev/nflasha5','/dev/nflasha10','/dev/nflasha2')
@@ -158,6 +178,8 @@ def main():
                 prior=json.loads((backup_root/'installation.json').read_text())
                 if prior.get('status')!='preflight_passed' or prior.get('files_sha256')!=hashes:
                     raise ValueError('Backup evidence does not match this package')
+                if upgrade and prior.get('upgrade_review_sha256')!=sha(a.upgrade_from.read_bytes()):
+                    raise ValueError('Backup evidence does not match this upgrade')
                 progress('verifying_host_backups')
                 for path in backup_paths:
                     record=prior['backups'][path]
@@ -200,6 +222,7 @@ def main():
             wbi_path=backup_root/'nflasha5-1.bin'
             with wbi_path.open('rb') as stream:wbi_header=stream.read(512)
             if wbi_header!=bytes(512) and wbi_header[:4]!=b'WBI1':raise ValueError('Unknown WBI header')
+            if upgrade and wbi_header!=bytes(512):raise ValueError('Upgrade never invalidates a valid WBI')
             progress('ram_loader_check')
             devprobe.set_terminal(camera,True)
             for _ in range(20):
@@ -207,7 +230,8 @@ def main():
             adapter.check()
             old=adapter.digest('/etc/ld.so.preload')
             old_preload=adapter.read('/etc/ld.so.preload',old) if old is not None else b''
-            if b'/setting/zvc/libzvc_preload.so' in old_preload:raise ValueError('Existing plugin startup line must be inspected first')
+            if not upgrade and b'/setting/zvc/libzvc_preload.so' in old_preload:raise ValueError('Existing plugin startup line must be inspected first')
+            if upgrade:verify_files(adapter,upgrade)
             (a.output/'preload-before.bin').write_bytes(old_preload)
             result['preload_originally_missing']=old is None
             result['existing_config_preserved']=adapter.digest('/setting/zvc/zvc.cfg') is not None
@@ -231,6 +255,16 @@ def main():
                 adapter.verify('/setting/zvc/'+name,md5(blob))
             result['post_install_busybox']=adapter.shell('busybox true; echo ZV1_GLOBAL_PRELOAD_SAFE')
             if result['post_install_busybox']!='ZV1_GLOBAL_PRELOAD_SAFE':raise ValueError('Global preload startup test failed')
+            if upgrade:
+                verify_files(adapter,upgrade,protected_only=True)
+                verify_wifi(camera,adapter)
+                result['installed_files_sha256']=verify_installed_files(adapter,files,upgrade)
+                result['preserved_user_files']={path:upgrade['previous_files'][path] for path in ('/etc/ld.so.preload','/setting/zvc/zvc.cfg','/setting/zvc/zve10_looks.bin','/setting/zvc/lcd.cfg')}
+                # The earlier explicit disable belongs to this reviewed upgrade.
+                # Keep it through staging, rollback and loader verification.
+                adapter.verify('/setting/zvc/zvc.disable',md5(b''))
+                adapter.remove('/setting/zvc/zvc.disable')
+                result['upgrade_disable_removed']=True
             if wbi_header[:4]==b'WBI1':
                 progress('invalidate_warm_boot_cache')
                 adapter.shell('busybox mkdir '+ramdir)

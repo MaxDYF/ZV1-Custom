@@ -15,11 +15,16 @@ from zvcolor.ramhello import exchange
 from zv1_lut_transport import read_file,BLOCK_SIZES
 import zve10_backup_properties as backup_properties
 manifest=json.loads((OUT/'candidate.json').read_text())
+from read_only_state import verify_state
 if sys.argv[1:]==['--self-test']:
     assert manifest['helper_emulation_passed']
     print('Preflight imports and candidate fingerprints verified; no device access');sys.exit(0)
+if sys.argv[2:] not in ([], ['--installed-wifi-read-only']):
+    raise ValueError('Unknown preflight options')
+installed_wifi = sys.argv[2:] == ['--installed-wifi-read-only']
 output=OUT/sys.argv[1];output.mkdir(exist_ok=False);requests=output/'requests';requests.mkdir()
 state={'state':'not_connected','write_mode':False,'firmware_write_requested':False,'backup_write_requested':False}
+state['wifi_backup_profile']='known_installed' if installed_wifi else 'factory'
 raw=bytearray();ordinal=0
 def save():
     temporary=output/'state.tmp';temporary.write_text(json.dumps(state,indent=2));temporary.replace(output/'state.json')
@@ -68,9 +73,8 @@ def connected(camera):
             for path,size in BLOCK_SIZES.items():
                 if sizes.get(path.rsplit('/',1)[1])!=size:raise ValueError('Unexpected block geometry: '+path)
             props={hex(k):bytes(camera.readBackup(k)).hex() for k in [0x01070316,0x01071C54,0x00A5000B,0x00A5000C]}
-            if props!={'0x1070316':'54','0x1071c54':'00','0xa5000b':'09','0xa5000c':'09'}:raise ValueError('Unexpected original properties')
             hashes=run('/bin/busybox sha256sum /usr/lib/CautionConfig.so /usr/lib/viewUnified2.so /usr/lib/libWlanResource.so /usr/wlan/bcm/bcm4339.bin /usr/kmod/bcmdhd.ko')
-            if hashes.split()[0]!=manifest['factory_sha256']:raise ValueError('Unknown menu library')
+            verify_state(props,hashes.split()[0],installed_wifi)
             header=run('/bin/busybox dd if=/dev/nflasha5 bs=512 count=1 2>/dev/null | /bin/busybox xxd -p')
             header_bytes=bytes.fromhex(header)
             if len(header_bytes)!=512:raise ValueError('Unexpected WBI header read')

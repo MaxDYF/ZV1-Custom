@@ -430,6 +430,31 @@
     "hncs-fuji-nostalgic-neg": "hncs-fuji-classic-chrome"
   },
   "default_selection": [
+    "zv1m2-st",
+    "zv1m2-pt",
+    "zv1m2-nt",
+    "zv1m2-fl",
+    "sony-fl2",
+    "sony-fl3",
+    "zv1m2-in",
+    "zv1m2-sh",
+    "fuji-cc",
+    "fuji-nc",
+    "fuji-nn",
+    "fuji-astia",
+    "fuji-velvia",
+    "fuji-pnhi",
+    "fuji-pnstd",
+    "fuji-provia",
+    "ricoh-gr-pos",
+    "ricoh-gr-neg"
+  ],
+  "limits": {
+    "camera_slots": 18,
+    "catalog_is_not_all_slots": true
+  },
+  "excluded": "Original photos, RAW, TIFF, DCP, XMP, cube targets, training intermediate files, failed superseded variants",
+  "previous_default_selection": [
     "sony-fl2",
     "sony-fl3",
     "zv1m2-sh",
@@ -449,9 +474,5 @@
     "sigma-fp2-forest-green",
     "sigma-fp2-teal-orange"
   ],
-  "limits": {
-    "camera_slots": 18,
-    "catalog_is_not_all_slots": true
-  },
-  "excluded": "Original photos, RAW, TIFF, DCP, XMP, cube targets, training intermediate files, failed superseded variants"
+  "default_pack": "original18"
 }

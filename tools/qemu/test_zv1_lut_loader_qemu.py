@@ -25,8 +25,23 @@ from elftools.elf.elffile import ELFFile
 
 
 def run():
+    import argparse
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--qemu',type=Path,required=True)
+    parser.add_argument('--kernel',type=Path,required=True)
+    parser.add_argument('--qemu-bin-dir',type=Path)
+    parser.add_argument('--library-probe',type=Path,help='Optional static ARM catalog regression, run inside this isolated guest')
+    parser.add_argument('--lcd-probe',type=Path,help='Optional static ARM LCD lifecycle regression')
+    parser.add_argument('--output',type=Path,help='Separate evidence directory; defaults to the normal loader gate directory')
+    parser.add_argument('--lcd-real-processes',action='store_true',help='QEMU-only /dev/mem fixture and real Linux process lifecycle probe (requires --lcd-probe)')
+    parser.add_argument('--lcd-network-fixture',type=Path,help='QEMU-only flattened native network library for the suspend regression')
+    options=parser.parse_args()
+    if options.lcd_real_processes and not options.lcd_probe:
+        parser.error('--lcd-real-processes requires --lcd-probe')
+    if options.lcd_network_fixture and not options.lcd_real_processes:
+        parser.error('--lcd-network-fixture requires --lcd-real-processes')
     package=ROOT/'build_out/zv1-lut-upstream/prebuilt'
-    out=ROOT/'build_out/zv1-lut-upstream/loader-qemu'
+    out=options.output.resolve() if options.output else ROOT/'build_out/zv1-lut-upstream/loader-qemu'
     out.mkdir(parents=True,exist_ok=True)
     preload=package/'libzvc_preload.so'
     with preload.open('rb') as stream:
@@ -69,6 +84,9 @@ __attribute__((naked)) void _start(void) {
         entries['/bin/'+name]=UnixFile('/bin/'+name,len(blob),0,stat.S_IFREG|0o755,0,0,io.BytesIO(blob))
     for name,major,minor in [('console',5,1),('null',1,3),('ttyAM0',204,64)]:
         entries['/dev/'+name]=UnixFile('/dev/'+name,(major<<8)|minor,0,stat.S_IFCHR|0o600,0,0,None)
+    if options.lcd_real_processes:
+        entries['/dev/mem']=UnixFile('/dev/mem',257,0,stat.S_IFCHR|0o600,0,0,None)
+        entries['/tmp_network']=UnixFile('/tmp_network',0,0,stat.S_IFDIR|0o700,0,0,None)
     def add(path,blob,mode=stat.S_IFREG|0o555):
         entries[path]=UnixFile(path,len(blob),0,mode,0,0,io.BytesIO(blob))
     entries['/test']=UnixFile('/test',0,0,stat.S_IFDIR|0o755,0,0,None)
@@ -112,15 +130,21 @@ echo ZV1_LOADER_GUARD_OK
 echo ZV1_LOADER_CHECK_COMPLETE
 while true; do /bin/busybox sleep 3600; done
 '''
+    if options.library_probe:
+        add('/test/library-probe.elf',options.library_probe.read_bytes())
+        init=init.replace(b'set -eu\n',b'set -eu\n/test/library-probe.elf\n')
+    if options.lcd_probe:
+        add('/test/lcd-probe.elf',options.lcd_probe.read_bytes())
+        if options.lcd_real_processes:
+            init=init.replace(b'/bin/busybox mkdir -p /setting/zvc\n',
+                b'/bin/busybox mkdir -p /setting/zvc\n/bin/busybox mount -t tmpfs tmpfs /tmp_network\n/test/lcd-probe.elf\n')
+        else:
+            init=init.replace(b'set -eu\n',b'set -eu\n/test/lcd-probe.elf\n')
+    if options.lcd_network_fixture:
+        add('/test/net-flat.bin',options.lcd_network_fixture.read_bytes())
     add('/sbin/init',init)
     guest=out/'loader-check.cramfs'
     with guest.open('w+b') as stream:cramfs.writeCramfs(list(entries.values()),stream)
-    import argparse
-    parser=argparse.ArgumentParser()
-    parser.add_argument('--qemu',type=Path,required=True)
-    parser.add_argument('--kernel',type=Path,required=True)
-    parser.add_argument('--qemu-bin-dir',type=Path)
-    options=parser.parse_args()
     with socket.socket() as temp:
         temp.bind(('127.0.0.1',0));port=temp.getsockname()[1]
     handoff=out/'handoff.bin'
@@ -150,9 +174,9 @@ while true; do /bin/busybox sleep 3600; done
         with (out/'serial.log').open('wb') as log:
             for line in process.stdout:
                 transcript.extend(line);log.write(line);log.flush()
-                if b'ZV1_LOADER_CHECK_COMPLETE' in line:completed.set()
+                if b'ZV1_LOADER_CHECK_COMPLETE' in line or b'LCD_QEMU_FAIL' in line:completed.set()
     thread=threading.Thread(target=collect,daemon=True);thread.start()
-    connection=None;deadline=time.monotonic()+60
+    connection=None;deadline=time.monotonic()+(180 if options.lcd_real_processes else 60)
     while time.monotonic()<deadline and process.poll() is None:
         try:connection=socket.create_connection(('127.0.0.1',port),1);break
         except OSError:time.sleep(.1)
@@ -175,10 +199,16 @@ while true; do /bin/busybox sleep 3600; done
         process.wait(timeout=10);thread.join(5);qmp.close();connection.close()
     markers=['ENV_OK','CHILD_OK','GLOBAL_OK','GLOBAL_CHILD_OK','DISABLE_OK','IM_FORK_OK','GUARD_OK','ROLLBACK_OK','CHECK_COMPLETE']
     found={m:('ZV1_LOADER_'+m).encode() in transcript for m in markers}
-    report={'status':'native_loader_qemu_passed' if all(found.values()) and process.returncode==0 else 'failed',
+    library_ok=(not options.library_probe or b'QEMU_LIBRARY_HOT_OK' in transcript) and (not options.lcd_probe or b'LCD_QEMU_PASS' in transcript)
+    report={'status':'native_loader_qemu_passed' if all(found.values()) and library_ok and process.returncode==0 else 'failed',
             'markers':found,'qemu_exit_code':process.returncode,'preload_sha256':hashlib.sha256(preload.read_bytes()).hexdigest(),
             'scope':'Sony ld-2.11.2 + original BusyBox, unchanged upstream preload, disabled/guarded static boot; no native camera application or kernel module',
             'camera_written':False}
+    if options.library_probe:
+        report['library_probe']={'passed':library_ok,'sha256':hashlib.sha256(options.library_probe.read_bytes()).hexdigest(),
+                                 'kernel_services_mocked':True}
+    if options.lcd_probe:report['lcd_probe']={'passed':b'LCD_QEMU_PASS' in transcript,'sha256':hashlib.sha256(options.lcd_probe.read_bytes()).hexdigest(),
+        'real_linux_processes':options.lcd_real_processes,'physical_display_hardware_emulated':False}
     (out/'result.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps(report,indent=2))
     if report['status']=='failed':print(bytes(transcript[-2500:]).decode(errors='replace'));raise SystemExit(1)

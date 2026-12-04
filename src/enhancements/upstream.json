@@ -1,0 +1,14 @@
+{
+  "repository": "https://github.com/nolan2628/ZVE10-Plugin",
+  "commit": "44d74f5b82184b7c4cb60d2d9e1e9399e49f7114",
+  "license": "GPL-3.0-only",
+  "scope": "upstream pure logic provenance; ZV-1 LCD runtime integrated separately, MTF2 runtime not implemented",
+  "source_sha256": {
+    "src/zvp_color_cal.c": "3589d78dfe4b35945e980c426794c31b56d6ea43b2d861ef705eacb3af0a0af9",
+    "include/zvp_color_cal.h": "887e5059b4b6218bb45d6bedf23e01acc0950ff218bc1855c85817595ea9f8b5",
+    "src/zvp_menu_touch.c": "8603db75de8c7c3ddfd16c9249084c2f6952dc7a1694a78fe108fb98ade96216",
+    "include/zvp_menu_touch.h": "536352d90378109d2efac241ded8fee1b26891ea92285b2a709b9186b3e044ff",
+    "include/zvp_i18n.h": "3d7013c473eab76c971d43c037ed033186016b3e2499ed6fef3df63299173397",
+    "LICENSE": "230184f60bae2feaf244f10a8bac053c8ff33a183bcc365b4d8b876d2b7f4809"
+  }
+}
