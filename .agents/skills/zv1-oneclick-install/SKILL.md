@@ -18,7 +18,7 @@ description: Guided one-click installation, offline gate verification, shared ba
 2. **自备官方固件路径**：本地 `FirmwareData_ZV1V201.DAT` 路径（未解包时必填）。
 3. **实际使用地（装 Wi-Fi 必填）**：明确国家/地区代码（仅支持 `CN`，禁止用主机时区推定）。
 4. **LUT 清单（装 LUT 必填）**：默认 `original18`（原项目 18 款，同时内置 `sigma4` / `fuji12` 供机内切换），或指定 1–18 个配方 ID（参考 [looks/README.md](../../../looks/README.md) 与 [docs/menu-development.md](../../../docs/menu-development.md)；选择 `limited_not_default` 前须告知其已知限制并由机主确认 `--include-limited`）。
-5. **主机平台与外部工具**：Windows（PowerShell 7 + WSL + `tools/wdi/x64/wdi-simple.exe`）或 Linux；以及匹配 `cxd90045` 的 QEMU 路径。
+5. **主机平台与外部工具**：Windows（PowerShell 7 + 原生 Arm 工具链/MinGW `gcc` 免 WSL，或 WSL Ubuntu；实机须备 `tools/wdi/x64/wdi-simple.exe`）或 Linux；以及匹配 `cxd90045` 的 QEMU 路径（`work/qemu-bin/qemu-system-arm.exe` 或 WSL/Linux 构建产物）。
 6. **硬件授权范围**：是否授权连接相机执行只读双备份、RAM 预检、持久安装及（若 WBI 有效）WBI 失效写入；若装 Wi-Fi，需获取机主确认写入范围的原文用于 `confirm_scope.py`。
 
 ---
@@ -53,7 +53,7 @@ description: Guided one-click installation, offline gate verification, shared ba
      uv run python tools/qemu/test_lcd_network_suspend.py --qemu work/qemu/build/arm-softmmu/qemu-system-arm --kernel firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/vmlinux.bin
      uv run python tools/build/review_lut.py
      ```
-   - **Windows**：`--qemu` 必须指向 Windows 版 `qemu-system-arm.exe`（必要时配 `--qemu-bin-dir`），**禁止把 WSL ELF 传给 Windows Python**。
+   - **Windows**：`--qemu` 必须指向 Windows 版 `qemu-system-arm.exe`（如通过 `tools/build/build_qemu_windows_msys2.ps1` 构建的 `work/qemu-bin/qemu-system-arm.exe` 无需 `--qemu-bin-dir`；裸 `.exe` 需配 `--qemu-bin-dir`），**禁止把 WSL ELF 传给 Windows Python**。
    确认 `qemu_arm_mixed_catalog_passed`、`native_loader_qemu_passed`、9 项标记全 `true`、`lcd_process_lifecycle_passed`、`lcd_native_network_suspend_passed`（校色开/关各 20 轮）和源码/boot/preload 哈希一致、`install-review.json` 哈希一致。进程级故障注入、网络卸载回归与原厂 UI 仿真不等于整机电源/ISP 稳定性验收。
 4. **Wi-Fi 离线链**（如需 Wi-Fi，或需为 LUT 共用双备份预检）：
    ```powershell

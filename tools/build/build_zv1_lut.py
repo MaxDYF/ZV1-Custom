@@ -17,7 +17,10 @@ CFLAGS = ["-march=armv5te", "-marm", "-Os", "-ffreestanding", "-fno-builtin",
 
 class Toolchain:
     def __init__(self):
-        self.wsl = os.name == "nt" and shutil.which("arm-none-eabi-gcc") is None
+        arm_env = os.environ.get("ZVC_ARM_TOOLCHAIN")
+        self.arm_dir = str(Path(arm_env).expanduser()) if arm_env else None
+        self.arm_gcc = shutil.which("arm-none-eabi-gcc", path=self.arm_dir) if self.arm_dir else shutil.which("arm-none-eabi-gcc")
+        self.wsl = os.name == "nt" and self.arm_gcc is None
 
     def path(self, path):
         path = str(Path(path).resolve())
@@ -26,11 +29,26 @@ class Toolchain:
         return path
 
     def run(self, tool, *args):
-        command = (["wsl", "-e"] if self.wsl else []) + ["arm-none-eabi-" + tool, *map(str, args)]
+        exe = "arm-none-eabi-" + tool
+        if not self.wsl:
+            exe = (shutil.which(exe, path=self.arm_dir) if self.arm_dir else shutil.which(exe)) or exe
+        command = (["wsl", "-e"] if self.wsl else []) + [exe, *map(str, args)]
         result = subprocess.run(command, check=True, capture_output=True, text=True)
         if result.stderr:
             print(result.stderr, end="")
         return result.stdout
+
+    def host_gcc(self):
+        if self.wsl:
+            return "gcc"
+        gcc_env = os.environ.get("ZVC_HOST_GCC")
+        resolved = (shutil.which(gcc_env) or (gcc_env if gcc_env and Path(gcc_env).is_file() else None)) if gcc_env else shutil.which("gcc")
+        if resolved is None:
+            raise SystemExit(
+                "Host C compiler 'gcc' not found for pure-Windows tests. "
+                "Install MinGW-w64 (MSYS2 / WinLibs) on PATH, set ZVC_HOST_GCC, or use WSL."
+            )
+        return resolved
 
 
 def build(directory):

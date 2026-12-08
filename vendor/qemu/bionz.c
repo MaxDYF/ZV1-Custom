@@ -1045,7 +1045,7 @@ static void cxd90045_init(MachineState *machine)
 {
     DriveInfo *dinfo;
     BlockBackend *drive;
-    MemoryRegion *mem, *diagnostic_ddr;
+    MemoryRegion *mem;
     DeviceState *dev;
     DeviceState *exint;
     DeviceState *ethernet;
@@ -1074,7 +1074,6 @@ static void cxd90045_init(MachineState *machine)
     mem = g_new(MemoryRegion, 1);
     memory_region_init_ram(mem, NULL, "ddr0", CXD90045_DDR0_SIZE, &error_fatal);
     memory_region_add_subregion(get_system_memory(), CXD90045_DDR0_BASE, mem);
-    diagnostic_ddr = mem;
 
     mem = g_new(MemoryRegion, 1);
     memory_region_init_ram(mem, NULL, "ddr1", CXD90045_DDR1_SIZE, &error_fatal);
@@ -1299,19 +1298,6 @@ static void cxd90045_init(MachineState *machine)
     cxd_add_const_reg("ddrc0", CXD90045_DDRC_BASE(0) + 0x148, 0x20000000);
     cxd_add_const_reg("ddrc1", CXD90045_DDRC_BASE(1) + 0x148, 0x20000000);
 
-    /* Computer-only diagnostic devices. These addresses are NOT Sony ABI. */
-    dev = qdev_new("zv1-diagnostic-display");
-    dev->id = g_strdup("zv-display");
-    object_property_set_link(OBJECT(dev), "memory", OBJECT(diagnostic_ddr), &error_fatal);
-    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
-    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0x70000000);
-    sysbus_connect_irq(SYS_BUS_DEVICE(dev), 0, irq[220 - CXD90045_IRQ_OFFSET]);
-    dev = qdev_new("zv1-diagnostic-camera");
-    dev->id = g_strdup("zv-camera");
-    object_property_set_link(OBJECT(dev), "memory", OBJECT(diagnostic_ddr), &error_fatal);
-    sysbus_realize_and_unref(SYS_BUS_DEVICE(dev), &error_fatal);
-    sysbus_mmio_map(SYS_BUS_DEVICE(dev), 0, 0x70001000);
-    sysbus_connect_irq(SYS_BUS_DEVICE(dev), 0, irq[221 - CXD90045_IRQ_OFFSET]);
     cxd_add_const_reg("unknown0", 0xf2908008, 1);
     cxd_add_const_reg("unknown1", 0xf290c008, 1);
 }

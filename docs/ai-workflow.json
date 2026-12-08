@@ -25,6 +25,8 @@
       "path": "tools/wdi/x64/wdi-simple.exe",
       "required_for": "windows_hardware_operations",
       "upstream": "https://github.com/pbatard/libwdi",
+      "official_gui_alternative": "zadig-2.8.exe from pbatard/libwdi releases (manual libusb-win32 install + Device Manager uninstall back to USBSTOR)",
+      "note": "pbatard/libwdi official releases do not ship prebuilt wdi-simple.exe; build from source with libusb-win32 for scripted switching",
       "embedded_driver_type": "libusb0 (--type 1)",
       "requires_admin_pwsh": true,
       "not_required_on": "linux"
@@ -85,7 +87,7 @@
     },
     {
       "id": "host_os_and_qemu",
-      "question": "主机系统环境（Windows PS7+WSL 或 Linux）、wdi-simple.exe（Windows实机）与匹配 QEMU 路径",
+      "question": "主机系统环境（纯 Windows 免 WSL 原生工具链 / Windows+WSL / Linux）、wdi-simple.exe（Windows实机）与匹配 QEMU 路径（work/qemu-bin/qemu-system-arm.exe 或 work/qemu/build/...）",
       "required_when": "always"
     },
     {

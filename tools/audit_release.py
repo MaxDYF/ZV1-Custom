@@ -4,7 +4,7 @@ import subprocess,sys,json,hashlib,re,ast
 r=Path(__file__).resolve().parents[1]
 files=subprocess.check_output(['git','-C',str(r),'ls-files','-z']).decode().split('\0');files=[f for f in files if f]
 if not files:raise SystemExit('Stage the intended sources first')
-allowed={'.py','.c','.h','.s','.S','.md','.txt','.json','.toml','.lock','.ps1','.sh','.patch','.zvelook'}
+allowed={'.py','.c','.h','.s','.S','.md','.txt','.json','.toml','.lock','.ps1','.sh','.patch','.zvelook','.yml','.yaml'}
 errors=[]
 for rel in files:
  p=r/rel

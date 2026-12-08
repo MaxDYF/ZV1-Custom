@@ -13,15 +13,15 @@
 | **目标机型与固件** | 第一代 Sony ZV-1，固件 `2.01`（`29114_04.2021031701`） | 不适用 ZV-1 II / ZV-1F / ZV-E10 |
 | **磁盘空间** | 至少 **12 GiB** 可用空间 | 两份完整用户区备份约 3.91 GB，另有 B0/B1/WBI/工作/设置分区备份，需另留余量 |
 | **基础软件** | Git、`uv`、Python 3.11+ | 依赖版本锁定在 `uv.lock` |
-| **Windows 专用** | PowerShell 7（`pwsh`）+ WSL Ubuntu | Windows 没有原生 `arm-none-eabi-gcc` 时，构建脚本自动经 WSL 调用 |
-| **Windows USB 工具** | `tools/wdi/x64/wdi-simple.exe` | 需从开源 libwdi 项目自行构建/取得；不在本仓库分发 |
+| **Windows 专用** | PowerShell 7（`pwsh`）+ 原生 Arm GNU Toolchain（免 WSL），或改用 WSL Ubuntu | 安装原生 `arm-none-eabi-gcc`（加入 `PATH` 或设 `ZVC_ARM_TOOLCHAIN`）即可**纯 Windows 免 WSL 运行**；安装 LUT 还需 MinGW `gcc` 跑两项 C11 宿主机单测 |
+| **Windows USB 工具** | `zadig-2.8.exe` 或 `tools/wdi/x64/wdi-simple.exe` | 官方 [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) 仅发布 GUI 工具 `zadig-2.8.exe`（可手动安装 `libusb-win32`）；如需自动化脚本，需从 `pbatard/libwdi` + 开源 `libusb-win32` 源码编译 `wdi-simple.exe` |
 | **自备官方输入** | 合法持有的 ZV-1 2.01 官方固件 DAT | 本仓库不代存或分发官方更新器及解包结果 |
 
 ---
 
 ## 1. 主机环境初始化
 
-在仓库根目录执行以下命令拉取固定提交的开源依赖并检查环境：
+在仓库根目录执行以下命令拉取固定提交的开源依赖并检查环境（`doctor.py` 会输出 `build_mode: "native"` 或 `"wsl"`）：
 
 ```powershell
 uv sync --locked
@@ -30,11 +30,17 @@ uv run python tools/doctor.py
 ```
 
 - `setup_sources.py` 只拉取固定提交的 MIT 开源 **PMCA**（`tools/Sony-PMCA-RE`）与 **fwtool**（`tools/fwtool`）。若已有 checkout 不干净会停止，不覆盖用户修改。
-- **WSL Ubuntu 构建依赖**（Windows 编译 ARM 代码或 Linux/WSL 编译 QEMU 时安装）：
+
+### 路线 A：纯 Windows 原生（免 WSL，推荐给不想装 WSL 的用户）
+
+- **仅安装 5GHz Wi-Fi**：只需安装官方 Windows 版 **Arm GNU Toolchain**（`arm-none-eabi`），将 `bin` 目录加入 `PATH`（或设置环境变量 `ZVC_ARM_TOOLCHAIN`），使 `arm-none-eabi-gcc` 在 PowerShell 中可直接调用即可。
+- **安装自定义 LUT + 屏幕校色**：除上述 **Arm GNU Toolchain** 外，还需一个原生 Windows `gcc`（例如 MSYS2 MinGW64 或 WinLibs，加入 `PATH` 或设 `ZVC_HOST_GCC`）用于编译两项纯 C11 宿主机单元测试，以及 Windows 版匹配 QEMU（见第 4 节）。
+
+### 路线 B：Linux 或 Windows + WSL Ubuntu
 
 ```sh
 sudo apt-get update
-sudo apt-get install gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-pyelftools git make gcc g++ pkg-config libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev python3-venv
+sudo apt-get install gcc-arm-none-eabi binutils-arm-none-eabi python3 python3-pyelftools git make gcc g++ pkg-config libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev libmad0-dev libjpeg-dev libbz2-dev python3-venv
 ```
 
 ---
@@ -90,13 +96,15 @@ firmware/zv1-2.01/
 > [!TIP]
 > **Windows vs Linux**：可在 Linux 上直接使用 `libusb` 避免 Windows 驱动切换。在 Windows 下，连接前请关闭其他 Sony/相机应用，确保稳定供电，且**不要用其他 PID 替代 `0C1A` / `0336`**。
 
-### Windows 自动驱动切换与强制恢复
+### Windows USB 驱动切换与强制恢复（Zadig 免编译 / `wdi-simple.exe` 自动脚本）
 
 > [!IMPORTANT]
-> **Windows 实机安装必装前置工具：`wdi-simple.exe`**  
-> `scripts/set_camera_usb_driver.ps1` 会调用 `tools/wdi/x64/wdi-simple.exe --type 1` 为相机安装 `libusb0` 服务驱动。该工具属于通用开源主机工具（不在本仓库分发），Windows 用户可从开源 [pbatard/libwdi](https://github.com/pbatard/libwdi) 官方发布的 `x64.zip` 解压或源码构建含 `libusb0` 资源的 `wdi-simple.exe`，放置到 `tools/wdi/x64/wdi-simple.exe`。
+> **前置说明（官方 `pbatard/libwdi` Releases 不含 `wdi-simple.exe`）**  
+> 开源 [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) 仅提供签名 GUI 工具（如 `zadig-2.8.exe`），不分发预编译命令行版 `wdi-simple.exe`。Windows 实机可二选一：
+> - **方案 A（免编译，手动使用官方 Zadig）**：从 `pbatard/libwdi` 官方 `v1.5.0` Releases 下载 `zadig-2.8.exe` → `Options → List All Devices` → 为 `054C:0C1A` 安装 **`libusb-win32`**（若进服务模式后重枚举为 `054C:0336`，**不要拔线**，再对 `054C:0336` 安装 `libusb-win32`）。结束后在“设备管理器”右键卸载该设备并勾选**“删除此设备的驱动程序软件”**，拔插确认 MSC 恢复为 `USBSTOR / usbstor.inf`。
+> - **方案 B（脚本全自动 `set_camera_usb_driver.ps1` / `restore_camera_drivers.ps1`）**：从开源 `pbatard/libwdi` 与开源 `libusb-win32` 源码自行编译含 `libusb0` 资源的 `examples/wdi-simple.exe`，放至 `tools/wdi/x64/wdi-simple.exe`（需在**管理员 PowerShell 7** 运行）。
 
-在连接相机前，先在**管理员 PowerShell 7** 中核对工具与权限均返回 `True`：
+使用**方案 B（`wdi-simple.exe`）**时，连接相机前先在**管理员 PowerShell 7** 中核对工具与权限均返回 `True`：
 
 ```powershell
 Test-Path tools/wdi/x64/wdi-simple.exe
@@ -128,15 +136,26 @@ pwsh -File scripts/restore_camera_drivers.ps1
 > [!IMPORTANT]
 > 安装 **LUT 必须通过原厂加载器 QEMU 验证**，不能用 Unicorn 逻辑测试替代；也不能使用普通上游缺少 `cxd90045` 的 QEMU。
 
-仓库在 `vendor/qemu/` 提供固定 QEMU 上游提交、平台补丁与修改板级源（GPL-2.0）。在 **Linux 或 WSL** 从仓库根目录执行：
+获取匹配 QEMU（带 `cxd90045`）有三种方式（任选其一）：
+
+1. **方式 1：使用预编译 Release 包（免编译）**  
+   仓库通过 `.github/workflows/build-qemu.yml` 提供 Windows x64 与 Linux x86_64 的合规构建（附带 GPL-2.0 对应源码 `zv1-qemu-patched-source.tar.gz`、DLL 许可及 `SHA256SUMS.txt`）。下载解压到 `work/qemu-bin/` 后核对校验和即可直接传入 `--qemu`。
+2. **方式 2：纯 Windows 下通过 MSYS2 MinGW64 一键构建（免 WSL）**  
+   安装 [MSYS2](https://www.msys2.org/)（默认 `C:\msys64`）后，在 PowerShell 7 运行：
+   ```powershell
+   pwsh -File tools/build/build_qemu_windows_msys2.ps1
+   ```
+   脚本会自动安装 MinGW64 依赖、打补丁编译并把 `qemu-system-arm.exe` 及全部运行时 DLL 收集到 `work/qemu-bin/`（无需再传 `--qemu-bin-dir`）。
+3. **方式 3：Linux 或 WSL 从源码构建**  
+   仓库在 `vendor/qemu/` 提供固定 QEMU 上游提交、平台补丁与修改板级源（GPL-2.0）。在 **Linux 或 WSL** 从仓库根目录执行：
 
 ```sh
 sh tools/build/build_qemu.sh
 ```
 
-生成 `work/qemu/build/arm-softmmu/qemu-system-arm`。该首次全量 QEMU 构建流程需按主机环境解决旧版 QEMU 编译依赖（本次整理验证使用已有匹配 Windows QEMU，未声称在新主机完成此全量编译）；也可将自行构建的匹配可执行文件路径直接传给加载器测试。
+生成 `work/qemu/build/arm-softmmu/qemu-system-arm`。
 
 > [!WARNING]
 > **Windows 与 WSL 路径边界**  
 > - 在 Linux/WSL 环境执行整个 Python 构建/测试链时，路径均使用 **Linux 路径**。  
-> - 在 Windows 执行 Python 测试时，`--qemu` **必须是 Windows 可执行文件（`.exe`）**，可用 `--qemu-bin-dir` 指定其 DLL 目录。**不要把 WSL ELF 路径交给 Windows Python 直接运行。**
+> - 在 Windows 执行 Python 测试时，`--qemu` **必须是 Windows 可执行文件（`.exe`）**，若使用未打包 DLL 的裸 `.exe` 可用 `--qemu-bin-dir` 指定其 DLL 目录。**不要把 WSL ELF 路径交给 Windows Python 直接运行。**

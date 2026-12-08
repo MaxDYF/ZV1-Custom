@@ -86,7 +86,7 @@ LUT 使用：[默认 original18（原项目18款） / sigma4 / fuji12 / 指定�
 | **官方固件 DAT 路径** | `firmware/zv1-2.01` 不存在时 | 必须为 ZV-1 2.01 官方固件（非 EXE/DMG 外壳直接改名） |
 | **实际使用国家/地区** | 需要安装 Wi-Fi 时 | 当前**仅支持 `CN`**；禁止用主机系统时区推断 |
 | **LUT 配方清单** | 需要安装/更换 LUT 时 | 默认 `looks/builtin/catalog.json` 的 `original18`（18 款，另有 `sigma4` / `fuji12` 供内置切换）；自定义须 1–18 款；选 `limited_not_default` 须先提示局限并确认 `--include-limited` |
-| **主机环境与外部工具** | 始终确认 | Windows（PowerShell 7 + WSL + `tools/wdi/x64/wdi-simple.exe`）或 Linux；确认匹配 `cxd90045` 的 QEMU 路径 |
+| **主机环境与外部工具** | 始终确认 | Windows（PowerShell 7 + 原生 Arm 工具链/MinGW `gcc` 免 WSL，或 WSL Ubuntu；实机需 `tools/wdi/x64/wdi-simple.exe`）或 Linux；确认匹配 `cxd90045` 的 QEMU 路径（`work/qemu-bin/qemu-system-arm.exe` 或 WSL/Linux 构建产物） |
 | **硬件操作授权与声明** | 涉及真机步骤时 | 明确授权只读备份 / RAM 预检 / 持久写入 / 有效 WBI 处理；Wi-Fi 需机主授权原文用于 `confirm_scope.py` |
 
 ---
@@ -145,7 +145,9 @@ uv run python tools/fwtool/fwtool.py unpack -f "<固件DAT路径>" -o firmware/z
      Test-Path tools/wdi/x64/wdi-simple.exe
      ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
      ```
-     若任一为 `False`，立即停止并明确引导机主：从开源 [pbatard/libwdi](https://github.com/pbatard/libwdi) 官方发布（`x64.zip`）或源码编译取得包含 `libusb0` 驱动资源的 `wdi-simple.exe`，放至 `tools/wdi/x64/wdi-simple.exe`，并用**管理员权限重新打开 PowerShell 7**（或改用 Linux 原生 `libusb`）。
+     若任一为 `False`，立即停止并明确引导机主选择其一：
+     - **脚本全自动**：`pbatard/libwdi` 官方 Releases 不分发预编译 `wdi-simple.exe`，需从开源 [pbatard/libwdi](https://github.com/pbatard/libwdi) + 开源 `libusb-win32` 源码编译含 `libusb0` 资源的 `examples/wdi-simple.exe` 放至 `tools/wdi/x64/wdi-simple.exe`，并用**管理员权限重新打开 PowerShell 7**；
+     - **免编译手动切驱动**：从 `pbatard/libwdi/releases` 下载官方签名版 `zadig-2.8.exe` 手动为 `054C:0C1A`（必要时再为 `054C:0336`）安装 `libusb-win32`，结束后在设备管理器卸载并勾选删除驱动恢复为 `USBSTOR / usbstor.inf`（或改用 Linux 原生 `libusb`）。
    - 确认就绪后，相机开启稳定供电，USB 模式设为 **海量存储（MSC）**，连接电脑。
    - Windows 管理员 PowerShell 7：
      ```powershell

@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 
 from build_zv1_lut import ROOT, Toolchain
 from map_zv1_lut_ui import Library, map_function
@@ -179,7 +180,7 @@ lv_resume_img_lookup: .word 0
     (out / 'ui-profile.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     tc = Toolchain()
     def run_python(path, *args):
-        command = ['wsl', '-e', 'python3', tc.path(path), *args] if tc.wsl else ['python3', str(path), *args]
+        command = ['wsl', '-e', 'python3', tc.path(path), *args] if tc.wsl else [sys.executable, str(path), *args]
         result = subprocess.run(command, capture_output=True, text=True)
         if result.returncode: raise RuntimeError(result.stdout + result.stderr)
     run_python(src / 'style_menu/build.py', '--variant', 'DA')

@@ -7,7 +7,7 @@
 执行任何命令或修改前，请按顺序读取：
 1. [AGENTS.md](AGENTS.md) — 权威 6 阶段执行状态机、硬性不变量与完成条件
 2. [docs/ai-workflow.json](docs/ai-workflow.json) — 机器可读阶段、命令、SHA-256 门禁与输出契约
-3. [docs/ai-install.md](docs/ai-install.md) — 双系统（Windows PS7+WSL / Linux）一键执行剧本与摘要模板
+3. [docs/ai-install.md](docs/ai-install.md) — 双系统（纯 Windows 免 WSL / Windows+WSL / Linux）一键执行剧本与摘要模板
 4. [docs/setup.md](docs/setup.md)、[docs/install-lut.md](docs/install-lut.md)、[docs/install-wifi.md](docs/install-wifi.md)、[docs/recovery.md](docs/recovery.md)、[looks/README.md](looks/README.md)
 5. [.agents/skills/zv1-oneclick-install/SKILL.md](.agents/skills/zv1-oneclick-install/SKILL.md) — 一键引导安装便携技能
 
@@ -18,7 +18,7 @@
    - 本地官方固件 DAT 路径（如 `FirmwareData_ZV1V201.DAT`）
    - 若装 Wi-Fi：实际使用国家/地区（仅支持 `CN`，禁止用电脑时区代替）与写入范围授权原文
    - 若装 LUT：默认 18 款或指定配方 ID（1–18 款；选 `limited_not_default` 须明确告知局限）
-   - 主机环境与工具：Windows 实机安装须确认已准备 `tools/wdi/x64/wdi-simple.exe`（来自开源 `libwdi`，含 `libusb0` 驱动资源）及管理员 PowerShell 7（Linux 直接用 `libusb` 无需此工具）
+   - 主机环境与工具：Windows 可选纯原生工具链（免 WSL，需 `arm-none-eabi-gcc`、MinGW `gcc` 与 Windows QEMU）或 WSL Ubuntu；实机安装须确认已准备 `tools/wdi/x64/wdi-simple.exe`（来自开源 `libwdi`，含 `libusb0` 驱动资源）及管理员 PowerShell 7（Linux 直接用 `libusb` 无需此工具）
    - 硬件操作授权范围（仓库整理 ≠ 相机授权；区分离线准备、备份/预检、持久写入、有效 WBI 写入）
 2. **先做 100% 离线门禁，再碰相机**：未授权硬件操作时在 Phase 1 结束后立即停止；已授权时也必须先完成全部离线构建与 QEMU / ARM 助手验证。
 

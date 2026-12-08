@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 
 from build_zv1_lut import ROOT, Toolchain
 
@@ -180,6 +181,8 @@ zvc_belt_orig_hi:
         '    run([arm_tool("gcc"), "-march=armv7-a", "-mthumb", "-fomit-frame-pointer", "-mfpu=vfpv3-d16", "-mfloat-abi=softfp", "-fvisibility=hidden", "-fPIC", "-Os", "-ffreestanding", "-fno-builtin",\n'
         '         "-fno-stack-protector", "-ffunction-sections", "-fdata-sections", "-c", str(HERE / "sd_update.c"), "-o", str(OUT / "sd_update.o")])\n'
         '    run([arm_tool("gcc"), "-march=armv7-a", "-marm", "-mfpu=vfpv3-d16", "-mfloat-abi=softfp", "-fvisibility=hidden", "-fPIC", "-Os", "-ffreestanding", "-fno-builtin",\n'
+        '         "-fno-stack-protector", "-c", str(HERE / "zv1_menu_arena.S"), "-o", str(OUT / "zv1_menu_arena.o")])\n'
+        '    run([arm_tool("gcc"), "-march=armv7-a", "-marm", "-mfpu=vfpv3-d16", "-mfloat-abi=softfp", "-fvisibility=hidden", "-fPIC", "-Os", "-ffreestanding", "-fno-builtin",\n'
         '         "-fno-stack-protector", "-nostdlib", "-shared", "-Wl,--gc-sections",\n'
         '         "-Wl,-u,zvc_preload_init", "-Wl,-u,zvc_sd_binding", "-Wl,-u,zvc_sd_enter", "-Wl,-u,zvc_sd_draw", "-Wl,-u,zvc_sd_confirm", "-Wl,-u,zvc_menu_arena",\n'
         '         "-Wl,-u,zvc_system_init", "-Wl,-u,zvc_system_enter", "-Wl,-u,zvc_system_menu_back",\n'
@@ -187,7 +190,7 @@ zvc_belt_orig_hi:
         '         "-Wl,-u,zvc_belt_binding", "-Wl,-u,zvc_belt_icon_lo", "-Wl,-u,zvc_belt_icon_hi",\n'
         '         "-Wl,-u,zvc_library_choose", "-Wl,-u,zvc_library_remove", "-Wl,-u,zvc_library_defaults", "-Wl,-u,zvc_library_apply",\n'
         '         "-Wl,-init,zvc_preload_init", "-Wl,-soname,libzvc_preload.so",\n'
-        '         "-Wl,--build-id=none", str(OUT / "libzvc_preload.o"), str(OUT / "sd_update.o"), str(HERE / "zv1_menu_arena.S"), "-o", str(preload_so)])')
+        '         "-Wl,--build-id=none", str(OUT / "libzvc_preload.o"), str(OUT / "sd_update.o"), str(OUT / "zv1_menu_arena.o"), "-o", str(preload_so)])')
     builder=builder.replace('cfg = f"""#pragma once', 'cfg = f"""#pragma once\n#define SYS_INIT_RVA {preload_syms[\'zvc_system_init\']:#x}u\n#define SYS_INIT_SLOT {da_syms[\'hook_fn_system_init\'] - da_link:#x}u\n#define SYS_ENTER_RVA {preload_syms[\'zvc_system_enter\']:#x}u\n#define SYS_ENTER_SLOT {lv_syms[\'lv_fn_system_enter\'] - lv_link:#x}u\n#define ZV1_MENU_BACK_RVA {preload_syms[\'zvc_system_menu_back\']:#x}u\n#define ZV1_CUSTOM_ICON_RVA {preload_syms[\'zvc_custom_icon\']:#x}u\n#define ZV1_BELT_BINDING_RVA {preload_syms[\'zvc_belt_binding\']:#x}u\n#define ZV1_BELT_LO_RVA {preload_syms[\'zvc_belt_icon_lo\'] & ~1:#x}u\n#define ZV1_BELT_HI_RVA {preload_syms[\'zvc_belt_icon_hi\'] & ~1:#x}u\n#define LV_OFF_TRAMP_MENU_BACK {lv_syms[\'lv_tramp_menu_back\'] - lv_link:#x}u\n#define LV_OFF_TRAMP_IMG_LOOKUP {lv_syms[\'lv_tramp_img_lookup\'] - lv_link:#x}u\n#define LV_OFF_FN_MENU_BACK {lv_syms[\'lv_fn_menu_back\'] - lv_link:#x}u\n#define LV_OFF_RES_MENU_BACK {lv_syms[\'lv_resume_menu_back\'] - lv_link:#x}u\n#define LV_OFF_IMG_BIND {lv_syms[\'lv_fn_img_bind\'] - lv_link:#x}u\n#define LV_OFF_IMG_CTOR {lv_syms[\'lv_fn_img_ctor\'] - lv_link:#x}u\n#define LV_OFF_CUSTOM_ICON {lv_syms[\'lv_fn_custom_icon\'] - lv_link:#x}u\n#define LV_OFF_RES_IMG_LOOKUP {lv_syms[\'lv_resume_img_lookup\'] - lv_link:#x}u')
     builder=builder.replace('<= 6880', '<= 7168')
     boot=boot.replace('LV_SIZE <= 6880u', 'LV_SIZE <= 7168u')
@@ -274,7 +277,7 @@ __attribute__((noinline,used)) static void zvc_runtime_fault(int error) {
 ''')
     (src/'zvc_boot/zvc_boot.c').write_text(boot,encoding='utf-8')
     tc=Toolchain()
-    command=['wsl','-e','python3',tc.path(src/'zvc_boot/build_boot.py')] if tc.wsl else ['python3',str(src/'zvc_boot/build_boot.py')]
+    command=['wsl','-e','python3',tc.path(src/'zvc_boot/build_boot.py')] if tc.wsl else [sys.executable,str(src/'zvc_boot/build_boot.py')]
     subprocess.run(command,check=True)
     shutil.copytree(src/'zvc_boot/build/manual-install',out/'prebuilt',dirs_exist_ok=True)
     preload_source=src/'zvc_boot/libzvc_preload.c'

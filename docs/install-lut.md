@@ -34,6 +34,7 @@ uv run python tools/build/build_all_lut.py
 输出位于 `build_out/zv1-lut-upstream/prebuilt/`：
 - `zvc_fl4.ko`、`style_menu.bin`、`lut_view.bin`、`zve10_looks.bin`、`zvc_boot.elf`、`libzvc_preload.so`  
   （`zve10_looks.bin` 是保留的上游文件协议名，内容和安装地址已适配 ZV-1，不应为了更名破坏协议。）
+- **编译可复现性说明**：参考工具链为 Ubuntu 24.04 的 `arm-none-eabi-gcc (15:13.2.rel1-2) 13.2.1 20231009`。现已固定预汇编 `zv1_menu_arena.o`，同一工具链下 `libzvc_preload.so` 与 `zvc_boot.elf` 均为确定性 SHA-256；若本机使用的 `arm-none-eabi-gcc` 版本不同（例如其他发行版/Windows 官方版），产物哈希可能合法存在差异，只要本机完整通过下方的原厂加载器 QEMU 与 `review_lut.py` 门禁即可。
 
 用自行构建或自备的匹配 QEMU 执行原厂加载器测试（示例为 Linux/WSL；Windows 请传入 Windows 版 `.exe` 与 `--qemu-bin-dir`）：
 

@@ -8,6 +8,10 @@
 #include <string.h>
 #include <assert.h>
 #endif
+#if defined(_WIN64) && !defined(LCD_QEMU_TEST)
+/* Host-only LLP64 shim: match LP64/ARM pointer-width syscall args without editing camera code. */
+#define long long long
+#endif
 typedef uint32_t u32;typedef uint8_t u8;
 static long sc6(long,long,long,long,long,long,long);
 static long pread64_(long,void *,u32,u32),pwrite64_(long,const void *,u32,u32);

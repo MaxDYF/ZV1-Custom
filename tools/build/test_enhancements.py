@@ -1,5 +1,6 @@
 """Host tests for portable GPL enhancement logic; never opens a camera."""
 from pathlib import Path
+import os
 import subprocess
 import hashlib
 import json
@@ -11,20 +12,22 @@ def main():
     report=out/'lcd-runtime-tests.json'
     report.write_text(json.dumps({'status':'running'})+'\n')
     tc = Toolchain()
-    args = ['gcc', '-std=c11', '-Wall', '-Wextra', '-Werror',
+    host_cc = tc.host_gcc()
+    exe = '.exe' if (os.name == 'nt' and not tc.wsl) else ''
+    args = [host_cc, '-std=c11', '-Wall', '-Wextra', '-Werror',
             '-I' + tc.path(ROOT / 'src/enhancements'),
             *[tc.path(ROOT / p) for p in ('tools/build/test_enhancement_logic.c',
               'src/enhancements/zvp_color_cal.c', 'src/enhancements/zvp_menu_touch.c')],
-            '-o', tc.path(out / 'logic-test')]
+            '-o', tc.path(out / f'logic-test{exe}')]
     subprocess.run((['wsl', '-e'] if tc.wsl else []) + args, check=True)
-    subprocess.run((['wsl', '-e'] if tc.wsl else []) + [tc.path(out / 'logic-test')], check=True)
+    subprocess.run((['wsl', '-e'] if tc.wsl else []) + [tc.path(out / f'logic-test{exe}')], check=True)
     firmware=ROOT/'firmware/zv1-2.01/firmware.tar_unpacked/0700_part_image/dev/nflasha3_unpacked/av-cam.bin'
     assert hashlib.sha256(firmware.read_bytes()).hexdigest()=='48db9510ba1ae2e21b68b2db932755de1e6b83c47f6be084e18eddacd85912aa'
-    args=['gcc','-std=c11','-Wall','-Wextra','-Wno-sign-compare','-Werror',
+    args=[host_cc,'-std=c11','-Wall','-Wextra','-Wno-sign-compare','-Werror',
           '-I'+tc.path(ROOT/'src/enhancements'),tc.path(ROOT/'tools/build/test_lcd_runtime.c'),
-          tc.path(ROOT/'src/enhancements/zvp_color_cal.c'),'-o',tc.path(out/'lcd-runtime-test')]
+          tc.path(ROOT/'src/enhancements/zvp_color_cal.c'),'-o',tc.path(out/f'lcd-runtime-test{exe}')]
     subprocess.run((['wsl','-e'] if tc.wsl else [])+args,check=True)
-    subprocess.run((['wsl','-e'] if tc.wsl else [])+[tc.path(out/'lcd-runtime-test'),tc.path(firmware)],check=True)
+    subprocess.run((['wsl','-e'] if tc.wsl else [])+[tc.path(out/f'lcd-runtime-test{exe}'),tc.path(firmware)],check=True)
     sources=['src/enhancements/zv1_lcd_lifecycle.h','src/enhancements/zv1_lcd_runtime.c','src/enhancements/zv1_lcd_profile.h',
              'src/enhancements/zv1_lcd_core.h','src/enhancements/zv1_lcd_protocol.h',
              'src/enhancements/zv1_lcd_templates.h','src/enhancements/zv1_lcd_service.c',

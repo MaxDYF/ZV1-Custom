@@ -27,7 +27,7 @@
 | `vendor/qemu` 与其派生修改（CXD90045 平台仿真） | [`ma1co/qemu`](https://github.com/ma1co/qemu)，`1909382c0d3533051cead7fde70ca8e84807ee14` | GPL-2.0（[qemu-GPL-2.0.txt](licenses/qemu-GPL-2.0.txt)；各原文件保留各自声明） |
 | `tools/wdi/x64/wdi-simple.exe`（Windows 用户自备，不随仓库分发） | [`pbatard/libwdi`](https://github.com/pbatard/libwdi)（`libusb0` 驱动切换主机工具） | LGPL-3.0 |
 
-- QEMU 补丁及板级派生代码按其 GPL-2.0 原许可处理。本仓库未分发 QEMU 可执行文件或 `wdi-simple.exe`。
+- QEMU 补丁及板级派生代码按其 GPL-2.0 原许可处理（`vendor/qemu/` 另包含从本地 `ZV1-hack` 迁入的 GPL-2.0 CXD90045 诊断设备模型：`bionz_wdt_observe.c`、`a5_private_wdt.c`、`a5mp_private_wdt.c`、`sony_xdmac_diagnostic.c`、`zv1_gles_clock_config.c`）。本仓库未分发 QEMU 可执行文件或 `wdi-simple.exe`。
 - `manifests/custom-lut-source.json` 固定每份源文件哈希并标注本地测试修改（允许 1–18 个自备配方）。上游实现中的 ZV-E10 名称保留在协议/源代码内，不能据此运行上游默认硬件 CLI。
 
 ---

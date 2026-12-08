@@ -15,7 +15,7 @@
    - **官方固件输入路径**：本地 `FirmwareData_ZV1V201.DAT`（或对应合法官方更新文件）路径。
    - **实际使用地（仅需要 Wi-Fi 时）**：必须由机主明确给出国家/地区（当前仅支持中国大陆 `CN`），**绝不能用主机时区代替**。
    - **LUT 选款（仅需要 LUT 时）**：默认 [looks/builtin/catalog.json](looks/builtin/catalog.json) 中的 `original18`（原项目 18 款，同时内置 `sigma4` 与 `fuji12` 供机内热切换），或机主明确 `--pack` / `--ids` 清单（严格 1–18 款）；`limited_not_default` 配方只有在机主知悉其局限（含局部空间操作/固定 LUT 无法完整复现）并明确要求时才使用 `--include-limited` 选入。
-   - **主机平台与工具就绪情况**：Windows（PowerShell 7 + WSL + `tools/wdi/x64/wdi-simple.exe`）或 Linux；匹配 QEMU（带 `cxd90045`）路径或是否需自行构建。**Windows 实机安装必须提前确认**机主已从开源 `pbatard/libwdi` 获取含 `libusb0` 驱动资源的 `wdi-simple.exe` 并放入 `tools/wdi/x64/wdi-simple.exe`，且具备**管理员 PowerShell 7**。
+   - **主机平台与工具就绪情况**：Windows（PowerShell 7 + 原生 `arm-none-eabi-gcc`/MinGW `gcc` 免 WSL，或 WSL Ubuntu；实机需备自编译的 `tools/wdi/x64/wdi-simple.exe` 或采用官方 `zadig-2.8.exe` 手动切 `libusb-win32`）或 Linux；匹配 QEMU（带 `cxd90045`）路径（如 `work/qemu-bin/qemu-system-arm.exe`）或是否通过 `build_qemu_windows_msys2.ps1` / `build_qemu.sh` / Release 获取。**Windows 实机安装必须提前确认**：`pbatard/libwdi` 官方 Releases 仅发 GUI `zadig-2.8.exe`（可作为免编译手动替代方案，用完须在设备管理器卸载恢复 `USBSTOR`），如需走 `set_camera_usb_driver.ps1` 自动切换则须从开源 `pbatard/libwdi` + `libusb-win32` 源码编译含 `libusb0` 资源的 `wdi-simple.exe` 并放入 `tools/wdi/x64/wdi-simple.exe`，且具备**管理员 PowerShell 7**。
    - **硬件操作授权范围**：明确区分“只做离线准备”与“授权备份 / RAM 预检 / 持久写入 / 有效 WBI 写入（如需要）”。**仓库整理或文档请求绝不等于相机操作授权**；Wi-Fi 写入还需机主确认具体写入范围原文供 `confirm_scope.py` 记录。
 
 ---
@@ -26,7 +26,7 @@
 
 1. **主机与源码检查**：
    - 执行 `uv sync --locked`、`uv run python tools/setup_sources.py`、`uv run python tools/doctor.py`。
-   - 检查可用磁盘空间（≥ 12 GiB；双备份另留余量）、Python 3.11+、ARM 工具链（Windows 自动经 WSL 调用 `arm-none-eabi-*`）及固件目录与 SHA-256 指纹。
+   - 检查可用磁盘空间（≥ 12 GiB；双备份另留余量）、Python 3.11+、ARM 工具链（Windows 已配置原生 `arm-none-eabi-*` 时免 WSL，否则自动经 WSL 调用；`doctor.py` 会输出 `build_mode`）及固件目录与 SHA-256 指纹。
 2. **LUT 离线门禁**（如需 LUT）：
    - 依次执行 `pack_builtin.py` → `pack_catalog.py` → `build_all_lut.py` → **原厂加载器 QEMU 测试**（`tools/qemu/test_zv1_lut_loader_qemu.py`）→ `review_lut.py`。
    - 禁止用 Unicorn 逻辑测试替代原厂加载器 QEMU。
@@ -43,7 +43,7 @@
 
 1. **硬件前记录与 Windows 驱动工具门禁**：
    - 在执行 USB 操作前记录本次范围、目标机型（ZV-1）、固件版本（`29114_04.2021031701`）、USB PID（`0C1A` / `0336`）及原驱动状态。
-   - **Windows 强制前置检查**：在调用 `scripts/set_camera_usb_driver.ps1` 前，必须检查 `Test-Path tools/wdi/x64/wdi-simple.exe` 以及当前是否处于**管理员 PowerShell 7**。若缺少 `tools/wdi/x64/wdi-simple.exe` 或非管理员权限，**立即停止连接相机**，明确引导机主从开源 `pbatard/libwdi` 获取/编译含 `libusb0` 驱动资源的 `wdi-simple.exe` 放至该路径（或改用 Linux 原生 `libusb`），核验通过后再继续。
+   - **Windows 强制前置检查**：在调用 `scripts/set_camera_usb_driver.ps1` 前，必须检查 `Test-Path tools/wdi/x64/wdi-simple.exe` 以及当前是否处于**管理员 PowerShell 7**。若缺少 `tools/wdi/x64/wdi-simple.exe` 或非管理员权限，**立即停止连接相机**，明确引导机主：从开源 `pbatard/libwdi` + `libusb-win32` 源码编译含 `libusb0` 资源的 `wdi-simple.exe` 放至该路径（注意官方 Releases 不含 `wdi-simple.exe`），或改用官方 `zadig-2.8.exe` 手动切换 `libusb-win32`（结束后设备管理器卸载恢复 `USBSTOR`）/ 改用 Linux 原生 `libusb`，核验通过后再继续。
 2. **Windows USB 驱动切换与 `finally` 恢复**：
    - 管理员 PowerShell 7 中仅在必要时切换：先对 `0C1A` 安装 `wdi` 驱动；若会话脚本因进入服务模式退出码为 `2` 且出现 `054c:0336`，再对 `0336` 安装 `wdi` 驱动并使用**全新目录**重试（最终完成完整备份的目录必须命名为 `preflight-second`）。
    - **无论成功、失败或异常中断，每个硬件阶段结束时必须在 `finally` 执行 `pwsh -File scripts/restore_camera_drivers.ps1`**，并在相机回到海量存储（MSC）后核对恢复为 `USBSTOR / usbstor.inf`。

@@ -1,0 +1,166 @@
+name: Build CXD90045 QEMU (Windows & Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "qemu-v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 MinGW64
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: true
+          install: >-
+            git
+            make
+            pkgconf
+            python
+            tar
+            zip
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-glib2
+            mingw-w64-x86_64-pixman
+            mingw-w64-x86_64-libmad
+            mingw-w64-x86_64-libjpeg-turbo
+            mingw-w64-x86_64-dtc
+            mingw-w64-x86_64-zstd
+            mingw-w64-x86_64-bzip2
+            mingw-w64-x86_64-dlfcn
+
+      - name: Build patched QEMU (Windows x64)
+        run: |
+          set -euo pipefail
+          bash tools/build/build_qemu.sh
+
+      - name: Smoke-test cxd90045 machine
+        run: |
+          set -euo pipefail
+          ./work/qemu/build/arm-softmmu/qemu-system-arm.exe -machine help | grep -q "cxd90045"
+
+      - name: Stage Windows binary, runtime DLLs, and GPL/LGPL licenses
+        run: |
+          set -euo pipefail
+          STAGE="work/dist/zv1-qemu-windows-x64"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/licenses/msys2"
+          cp work/qemu/build/arm-softmmu/qemu-system-arm.exe "$STAGE/"
+          cp licenses/qemu-GPL-2.0.txt "$STAGE/COPYING"
+          cp THIRD_PARTY_NOTICES.md "$STAGE/"
+          ldd work/qemu/build/arm-softmmu/qemu-system-arm.exe \
+            | awk '/\/mingw64\/bin\// {print $3}' \
+            | sort -u \
+            | while IFS= read -r dll; do
+                cp "$dll" "$STAGE/"
+                pkg=$(pacman -Qo "$dll" | awk '{print $5}')
+                echo "$pkg $(pacman -Q "$pkg")" >> "$STAGE/licenses/msys2-packages.txt"
+                if [ -d "/mingw64/share/licenses/$pkg" ]; then
+                  mkdir -p "$STAGE/licenses/msys2/$pkg"
+                  cp -r "/mingw64/share/licenses/$pkg/." "$STAGE/licenses/msys2/$pkg/"
+                fi
+              done
+          sort -u -o "$STAGE/licenses/msys2-packages.txt" "$STAGE/licenses/msys2-packages.txt"
+          ./"$STAGE"/qemu-system-arm.exe -machine help | grep -q "cxd90045"
+          (cd work/dist && zip -r zv1-qemu-windows-x64.zip zv1-qemu-windows-x64)
+
+      - name: Archive corresponding patched QEMU source (GPL-2.0)
+        run: |
+          set -euo pipefail
+          mkdir -p work/dist
+          tar --exclude='qemu/.git' --exclude='qemu/build' -czf work/dist/zv1-qemu-patched-source.tar.gz -C work qemu
+
+      - name: Upload Windows QEMU & GPL source artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: zv1-qemu-windows-x64
+          path: |
+            work/dist/zv1-qemu-windows-x64.zip
+            work/dist/zv1-qemu-patched-source.tar.gz
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install QEMU build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git make gcc g++ pkg-config python3 \
+            libglib2.0-dev libpixman-1-dev zlib1g-dev libfdt-dev \
+            libmad0-dev libjpeg-dev libbz2-dev
+
+      - name: Build patched QEMU (Linux x86_64)
+        run: |
+          set -eu
+          sh tools/build/build_qemu.sh
+
+      - name: Smoke-test cxd90045 machine
+        run: |
+          set -eu
+          ./work/qemu/build/arm-softmmu/qemu-system-arm -machine help | grep -q "cxd90045"
+
+      - name: Stage Linux QEMU tarball
+        run: |
+          set -eu
+          STAGE="work/dist/zv1-qemu-linux-x86_64"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          cp work/qemu/build/arm-softmmu/qemu-system-arm "$STAGE/"
+          cp licenses/qemu-GPL-2.0.txt "$STAGE/COPYING"
+          cp THIRD_PARTY_NOTICES.md "$STAGE/"
+          cat > "$STAGE/README-LINUX.txt" <<'EOF'
+          ZV-1 CXD90045 QEMU (Linux x86_64)
+          Runtime shared library packages (Ubuntu/Debian):
+            sudo apt-get install -y libglib2.0-0 libpixman-1-0 zlib1g libfdt1 libmad0 libjpeg8 libbz2-1.0
+          See COPYING (GPL-2.0) and zv1-qemu-patched-source.tar.gz in the release assets for full source code.
+          EOF
+          tar -czf work/dist/zv1-qemu-linux-x86_64.tar.gz -C work/dist zv1-qemu-linux-x86_64
+
+      - name: Upload Linux QEMU artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zv1-qemu-linux-x86_64
+          path: work/dist/zv1-qemu-linux-x86_64.tar.gz
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/qemu-v')
+    needs: [build-windows, build-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          cd dist
+          sha256sum zv1-qemu-windows-x64.zip zv1-qemu-linux-x86_64.tar.gz zv1-qemu-patched-source.tar.gz > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/zv1-qemu-windows-x64.zip \
+            dist/zv1-qemu-linux-x86_64.tar.gz \
+            dist/zv1-qemu-patched-source.tar.gz \
+            dist/SHA256SUMS.txt \
+            --title "CXD90045 QEMU (${GITHUB_REF_NAME})" \
+            --notes "Prebuilt CXD90045 QEMU binaries for Sony ZV-1 2.01 offline loader/LCD verification (Windows x64 + Linux x86_64). Built from ma1co/qemu 1909382c0d3533051cead7fde70ca8e84807ee14 with vendor/qemu patches (GPL-2.0). Corresponding patched QEMU source is attached as zv1-qemu-patched-source.tar.gz."
