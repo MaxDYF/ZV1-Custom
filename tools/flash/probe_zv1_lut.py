@@ -94,6 +94,11 @@ def main():
                 attempted = False
                 def step(command, tag): return exchange(camera, command, tag, transcript)
                 try:
+                    from zv1_storage import observe
+                    import itertools
+                    tags = itertools.count()
+                    profile, _ = observe(camera, lambda cmd: step(cmd, f'storage{next(tags)}'))
+                    profile.require_installable()
                     step(f'umask 077; /bin/busybox mkdir -m 700 {directory}', 'mkdir')
                     created = True
                     for index, offset in enumerate(range(0, len(module), 64)):

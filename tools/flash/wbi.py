@@ -6,6 +6,7 @@ r=Path(__file__).resolve().parents[2];sys.path[:0]=[str(r),str(r/'tools/Sony-PMC
 from zvcolor.devprobe import set_terminal
 from zvcolor.ramhello import exchange
 from zv1_lut_transport import read_file
+from zv1_storage import observe
 from pmca.commands.usb import senserShellCommand
 p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--write',action='store_true');a=p.parse_args();a.output.mkdir(parents=True,exist_ok=False)
 result={'status':'not_connected','write_requested':a.write};log=bytearray();seq=0
@@ -21,7 +22,13 @@ def connected(camera):
    global seq
    seq+=1;return exchange(camera,cmd,'wbi'+str(seq),log,seconds=60,limit=65536)
   if run('cat /version.txt')!='29114_04.2021031701':raise ValueError('Unknown version')
-  if run('cat /sys/class/block/nflasha5/start /sys/class/block/nflasha5/size').split()!=['180224','122880']:raise ValueError('Wrong WBI geometry')
+  profile,storage=observe(camera,run)
+  result['storage_profile']=profile.name
+  if a.write:
+   profile.require_installable()
+   sys.path.insert(0,str(r/'tools/wifi'))
+   from review_backups import review,DEFAULT
+   review(DEFAULT,live=storage)
   header=bytes.fromhex(run('busybox dd if=/dev/nflasha5 bs=512 count=1 2>/dev/null | busybox xxd -p'))
   if header==bytes(512):result['status']='already_invalid';return
   if len(header)!=512 or header[:4]!=b'WBI1':raise ValueError('Unknown WBI header')

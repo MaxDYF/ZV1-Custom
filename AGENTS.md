@@ -41,6 +41,8 @@
 
 ### Phase 2：硬件前登记与共用只读双备份（`preflight-second`）
 
+**存储规格门禁**　按 [eMMC 核验说明](docs/install-wifi.md#storage) 检查 `inspect` 返回的 `storage_profile`。`READ_ONLY`（1888 / 2 / 2 MiB）仅限已授权的只读核验和双备份。关闭会话、恢复驱动并复核备份后停止，禁止进入 LUT 探针、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续。 未知布局、分区起点缺失、机身不符或备份缺少新证据时停止。
+
 1. **硬件前记录与 Windows 驱动工具门禁**：
    - 在执行 USB 操作前记录本次范围、目标机型（ZV-1）、固件版本（`29114_04.2021031701`）、USB PID（`0C1A` / `0336`）及原驱动状态。
    - **Windows 强制前置检查**：在调用 `scripts/set_camera_usb_driver.ps1` 前，必须检查 `Test-Path tools/wdi/x64/wdi-simple.exe` 以及当前是否处于**管理员 PowerShell 7**。若缺少 `tools/wdi/x64/wdi-simple.exe` 或非管理员权限，**立即停止连接相机**，明确引导机主：从开源 `pbatard/libwdi` + `libusb-win32` 源码编译含 `libusb0` 资源的 `wdi-simple.exe` 放至该路径（注意官方 Releases 不含 `wdi-simple.exe`），或改用官方 `zadig-2.8.exe` 手动切换 `libusb-win32`（结束后设备管理器卸载恢复 `USBSTOR`）/ 改用 Linux 原生 `libusb`，核验通过后再继续。

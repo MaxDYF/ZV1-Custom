@@ -41,6 +41,7 @@ WIFI = {'0x1070316': '54', '0x1071c54': '01', '0xa5000b': '02', '0xa5000c': '16'
 WIFI_SHA = '34ff075845b6b897ed6b0af7e310d209ea7d4eb8ac9afbcedcddabd45823367f'
 TESTED_SOURCES = (
     'tools/flash/zv1_upgrade.py', 'tools/flash/install_zv1_lut_upstream.py',
+    'tools/flash/zv1_storage.py', 'tools/flash/zv1_lut_transport.py',
     'tools/wifi/preflight.py', 'tools/wifi/read_only_state.py',
     'tools/wifi/backup_integrity.py', 'tools/wifi/review_backups.py',
     'tools/build/test_upgrade.py', 'tools/build/prepare_zv1_upgrade.py',

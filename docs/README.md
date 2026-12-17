@@ -11,6 +11,7 @@
 | 文档 | 内容说明 |
 | --- | --- |
 | [环境与固件准备](setup.md) | 主机依赖、自备固件解包与 SHA-256 指纹、Windows USB 驱动（`0C1A`/`0336`）及 QEMU 准备 |
+| [eMMC 规格与只读核验](install-wifi.md#storage) | LUT 与 Wi-Fi 共用。1888 / 2 / 2 MiB 仅限只读，参见[离线验证记录](records/2026-12-18-emmc.md) |
 | [自定义滤镜（LUT）安装](install-lut.md) | 离线构建、原厂 QEMU 门禁、只读探针、RAM 预检、持久安装、冷启动验收及整包升级 |
 | [5GHz Wi-Fi 安装](install-wifi.md) | 双备份会话（`preflight-second`）、WBI 门禁、范围授权写入、冷启动及真机频带验收与回退 |
 | [已适配 LUT 目录](../looks/README.md) | 内置三组滤镜包（`original18` / `sigma4` / `fuji12`）、历史 18 款、局限配方与别名总表 |

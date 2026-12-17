@@ -8,6 +8,9 @@
 | --- | --- | --- |
 | **USB 掉线 / 请求超时 / 退出码异常** | **禁止自动重试**、禁止盲目关机 | 保留日志与请求文件，先读回当前状态，必要时恢复驱动 |
 | **命令退出码 2 / 未连接** | 不要重复覆盖现有备份目录 | 检查 MSC (`0C1A`) / 服务 (`0336`) PID 与驱动，重连使用全新目录 |
+| **`Unexpected block geometry` 或分区起点不符** | 停止，不要扩大允许容量 | 对照[规格表](install-wifi.md#storage)。旧版遇到 1888 / 2 / 2 MiB 时可保留记录，改用新版只读核验。新版仍拒绝时保留现场，不推算缺失起点。 |
+| **`READ_ONLY` 或 `read_only: true`** | 完成已授权的只读步骤后停止 | 关闭会话、恢复驱动并复核已采集的双备份。不要进入 LUT 探针、WBI 写入或 Wi-Fi 安装。 |
+| **`Missing geometry and identity evidence`** | 保留旧目录及其中全部文件 | 新版无法从旧记录还原实测起点。先私下归档旧目录，再按[双备份步骤](install-wifi.md#storage)重新采集。机身标识不符时先核查相机及备份来源。 |
 | **双备份不一致** | 停止任何写入 | 用 `review_backups.py` 按 FAT 内容解释；`/.etools` 以外差异一律停止 |
 | **无法导入模块 / 依赖错误** | 不要跳过固件指纹 | 核对固定提交、`uv.lock`、`tools/setup_sources.py`、`tools/doctor.py` |
 | **Wi-Fi 写入失败或半状态** | 不要重复发送 `apply` | 核查库哈希、属性与 `/usr` 只读挂载；用 `restore-ro` / `rollback` |

@@ -5,6 +5,8 @@ def verify_copies(directory, record, size, identical=True):
     copies = record['copies']
     if len(copies) != 2:
         raise ValueError('Exactly two backup copies required')
+    if (directory / copies[0]['file']).samefile(directory / copies[1]['file']):
+        raise ValueError('Two independent backup files required')
     hashes = []
     for copy in copies:
         path = (directory / copy['file']).resolve()

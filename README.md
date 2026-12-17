@@ -10,9 +10,10 @@
 
 > [!CAUTION]
 > **风险提示与验证边界**  
+> - **存储规格**　1888 MiB 用户区、双 2 MiB 启动区的机身只开放[只读核验和双备份](docs/install-wifi.md#storage)。复核通过后也请停止。详见[离线验证记录](docs/records/2026-12-18-emmc.md)。
 > - **硬件与变砖风险**：向相机闪存写入文件或修改配置存在变砖风险；若操作中断导致 USB 完全不可访问，**本项目没有已验证的 ZV-1 硬件救砖实现**（详见 [恢复与故障处理](docs/recovery.md)）。
 > - **门禁前提**：确保供电稳定，先通过全部离线门禁并保存完整只读双备份；**任一版本、哈希、原字节或备份门禁不匹配时立即停止**。
-> - **演进与边界**：本仓库最新修复（2026-12-05 网络休眠冲突修复，机主已确认问题修复）与历史失败档案均公开保留于 [更新日志](CHANGELOG.md)、[ZV-1 成功经验与边界](docs/experience.md) 及 [verification.json](docs/verification.json)。
+> - **演进与边界**：上次实机确认的修复（2026-12-05 网络休眠冲突修复，机主已确认问题修复）与历史失败档案均公开保留于 [更新日志](CHANGELOG.md)、[ZV-1 成功经验与边界](docs/experience.md) 及 [verification.json](docs/verification.json)。
 
 ---
 
@@ -33,6 +34,7 @@
 | 项目 | 要求与说明 |
 | --- | --- |
 | **相机型号与固件** | 第一代 Sony ZV-1，`/version.txt` 必须为 `29114_04.2021031701`（`2.01`） |
+| **eMMC 用户区 / B0 / B1** | `1864 / 4 / 4 MiB` 可按原流程核验。`1888 / 2 / 2 MiB` 仅供[只读预检和双备份](docs/install-wifi.md#storage)，尚未真机验证，复核后停止。其他组合拒绝。 |
 | **Wi-Fi 支持地区** | 仅限中国大陆（`CN`），且原始属性为 `54 / 00 / 09 / 09` |
 | **主机环境** | **纯 Windows（免 WSL）**：PowerShell 7 + 原生 Arm GNU Toolchain（`arm-none-eabi-*`）+ MinGW `gcc`（仅 LUT 宿主机单测）+ Git + `uv` + Python 3.11+<br>**Windows + WSL**：PowerShell 7 + WSL Ubuntu（未装原生工具链时自动经 WSL 调用）<br>**Linux**：原生 GNU Arm 工具链 + `gcc` + Git + `uv` + Python 3.11+（直接使用 `libusb`） |
 | **磁盘空间** | 至少 **12 GiB** 可用空间（含源码构建与完整双备份约 4+ GiB 余量） |
@@ -96,9 +98,10 @@ flowchart TD
 
     S0 --> S1
     S1 -->|"未授权硬件操作则在此停止"| S2
-    S2 --> S3A
+    S2 -->|"READ_ONLY · 1888 / 2 / 2 MiB"| STOP["关闭会话、恢复驱动、复核备份后停止"]
+    S2 -->|"ORIGINAL · LUT / 两者"| S3A
     S3A -->|"若同时安装 Wi-Fi"| S3B
-    S2 -->|"若仅安装 Wi-Fi"| S3B
+    S2 -->|"ORIGINAL · 仅 Wi-Fi"| S3B
     S3A -->|"若仅安装 LUT"| S4
     S3B --> S4
 ```

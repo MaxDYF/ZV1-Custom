@@ -33,6 +33,9 @@
     }
   },
   "verified_hashes": {
+    "partinf.conf": {
+      "sha256": "ef8e3fc0a1fe2ca8d2c5cb2a167e7864066810bc6f120932ff1d60b9995b9810"
+    },
     "av-cam.bin": {
       "sha256": "48db9510ba1ae2e21b68b2db932755de1e6b83c47f6be084e18eddacd85912aa"
     },
@@ -353,7 +356,9 @@
       "stop_conditions": [
         "missing tools/wdi/x64/wdi-simple.exe or non-Administrator PowerShell 7 on Windows",
         "camera properties differ from 54 / 00 / 09 / 09",
-        "differences outside /setting/.etools or B0/B1/WBI copies differ"
+        "differences outside /setting/.etools or B0/B1/WBI copies differ",
+        "unknown eMMC profile, missing or mismatched partition starts, sizes or camera identity",
+        "READ_ONLY (1888/2/2 MiB): finish read-only backup, close, restore drivers and review only. Stop before LUT probe, WBI writes or Wi-Fi installation"
       ]
     },
     {

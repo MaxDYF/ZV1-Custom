@@ -13,7 +13,10 @@ import shutil
 import sys
 import time
 
-from zv1_lut_transport import read_file,BLOCK_SIZES
+from zv1_lut_transport import read_file
+from zv1_storage import observe, USER, RAW, settings_body, PARTINF_SHA
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'wifi'))
+from review_backups import check_etools, review as review_backups
 
 
 def sha(data):return hashlib.sha256(data).hexdigest()
@@ -81,27 +84,27 @@ def main():
     if len(sony_tool)!=6200 or sha(sony_tool)!='f2a5b27a0c11d55a612d61e61e82c55278efb744052ecb8ec2cbbd8851d0ea6e':
         raise ValueError('Unknown Sony WBI utility')
     sony_config=(a.research_root/'firmware/zv1-2.01/firmware.tar_unpacked/0300_partconf/partinf.conf').read_bytes()
+    if sha(sony_config)!=PARTINF_SHA:raise ValueError('Unknown Sony partition table')
     sony_rows=[line.split(b'#',1)[0].strip() for line in sony_config.splitlines() if line.split(b'#',1)[0].strip()]
     if [int(x.strip(),0) for x in sony_rows[4].split(b',')][:3]!=[0x05800000,60*1024*1024,2]:
         raise ValueError('Sony utility partition table differs')
     if shutil.disk_usage(a.output).free<6*1024**3:raise ValueError('Insufficient backup disk space')
     result={'status':'not_connected','upstream_installer_used':True,'files_sha256':hashes,
             'persistent_install_completed':False,'cold_start_verified':False,'default_look':'Off'}
-    live_record=None
-    if a.live_snapshots:
-        differences=json.loads((a.live_snapshots/'backup-differences-reviewed.json').read_text())
-        if differences.get('no_unexplained_differences') is not True or differences.get('all_other_partitions_byte_identical') is not True or differences.get('only_changed_file') not in (None,'/setting/.etools'):
-            raise ValueError('Unreviewed live snapshots')
-        paths=[a.live_snapshots/f'nflasha-{n}.bin' for n in (1,2)]
-        expected=differences['sha256_copies']
-        for path,digest in zip(paths,expected):
-            if path.stat().st_size!=BLOCK_SIZES['/dev/nflasha']:raise ValueError('Live snapshot size differs')
-            with path.open('rb') as stream:
-                if hashlib.file_digest(stream,'sha256').hexdigest()!=digest:raise ValueError('Live snapshot hash differs')
-        live_record={'bytes':BLOCK_SIZES['/dev/nflasha'],'sha256_copies':expected,'copies':2,
-                     'paths':[str(x.resolve()) for x in paths],
-                     'live_snapshots_not_byte_identical':expected[0]!=expected[1],'only_changed_file':differences.get('only_changed_file'),
-                     'all_other_partitions_byte_identical':True}
+    if a.preflight_only:
+        if not a.live_snapshots or a.backup_evidence:
+            raise ValueError('RAM preflight requires reviewed --live-snapshots')
+        shared=a.live_snapshots
+    else:
+        if not a.backup_evidence or a.live_snapshots:
+            raise ValueError('Installation requires --backup-evidence from RAM preflight')
+        prior=json.loads((a.backup_evidence/'installation.json').read_bytes())
+        if (prior.get('status')!='preflight_passed' or prior.get('files_sha256')!=hashes
+                or prior.get('terminal_disabled') is not True or prior.get('native_preload_check_passed') is not True):
+            raise ValueError('Closed RAM preflight matching this package required')
+        if upgrade and prior.get('upgrade_review_sha256')!=sha(a.upgrade_from.read_bytes()):
+            raise ValueError('Backup evidence does not match this upgrade')
+        shared=Path(prior['shared_backup'])
     transcript=bytearray()
     def progress(phase,**values):
         (a.output/'progress.json').write_text(json.dumps({'phase':phase,**values},indent=2)+'\n')
@@ -156,10 +159,18 @@ def main():
                     raise ValueError('Unexpected persistent mount')
             ram=[m for m in observation['mounts'] if m['path']=='/tmp_network']
             if len(ram)!=1 or ram[0]['filesystem']!='tmpfs':raise ValueError('RAM test directory unavailable')
-            devices={row.split()[-1]:int(row.split()[2])*1024 for row in sections['PARTITIONS'].splitlines() if len(row.split())==4 and row.split()[2].isdigit()}
-            for path,size in BLOCK_SIZES.items():
-                if devices.get(path.rsplit('/',1)[-1])!=size:raise ValueError('Camera partition geometry mismatch: '+path)
+            devprobe.set_terminal(camera,True)
+            for _ in range(20):
+                if not camera.dev.readTerminal():break
+            profile,storage=observe(camera,adapter.shell)
+            devprobe.set_terminal(camera,False)
+            profile.require_installable()
             if sections['WBI_GEOMETRY'].split()!=['252:5','180224','122880']:raise ValueError('Unexpected WBI geometry')
+            if a.backup_evidence and prior.get('storage')!=storage:raise ValueError('RAM preflight camera changed')
+            result['storage']=storage
+            result['shared_backup']=str(shared.resolve())
+            differences=review_backups(shared,live=storage)
+            sizes=profile.sizes
             if upgrade:
                 devprobe.set_terminal(camera,True)
                 for _ in range(20):
@@ -171,31 +182,32 @@ def main():
                 result['upgrade_review_sha256']=sha(a.upgrade_from.read_bytes())
                 devprobe.set_terminal(camera,False)
             # No shell execution occurs between each pair of raw backups.
-            result['backups']={}
-            backup_paths=('/dev/nflasha','/dev/nflashaB0','/dev/nflashaB1','/dev/nflasha5','/dev/nflasha10','/dev/nflasha2')
+            expected=differences['sha256_copies']
+            result['backups']={USER:dict(bytes=sizes[USER],sha256_copies=expected,copies=2,
+                paths=[str((shared/f'nflasha-{n}.bin').resolve()) for n in (1,2)],
+                live_snapshots_not_byte_identical=expected[0]!=expected[1],
+                only_changed_file=differences['only_changed_file'],all_other_partitions_byte_identical=True)}
+            backup_paths=(*RAW[1:],USER+'10',USER+'2')
             backup_root=a.backup_evidence or a.output
             if a.backup_evidence:
-                prior=json.loads((backup_root/'installation.json').read_text())
-                if prior.get('status')!='preflight_passed' or prior.get('files_sha256')!=hashes:
-                    raise ValueError('Backup evidence does not match this package')
-                if upgrade and prior.get('upgrade_review_sha256')!=sha(a.upgrade_from.read_bytes()):
-                    raise ValueError('Backup evidence does not match this upgrade')
                 progress('verifying_host_backups')
+                if prior['backups'][USER]!=result['backups'][USER]:raise ValueError('Shared backups changed')
                 for path in backup_paths:
                     record=prior['backups'][path]
-                    if record['bytes']!=BLOCK_SIZES[path] or record['copies']!=2:raise ValueError('Backup geometry differs')
-                    for number in (1,2):
-                        local=Path(record['paths'][number-1]) if 'paths' in record else backup_root/(path.rsplit('/',1)[-1]+f'-{number}.bin')
-                        if local.stat().st_size!=record['bytes']:raise ValueError('Backup file length differs')
+                    if record['bytes']!=sizes[path] or record['copies']!=2:raise ValueError('Backup geometry differs')
+                    locals_=[backup_root/(Path(path).name+f'-{n}.bin') for n in (1,2)]
+                    if locals_[0].samefile(locals_[1]):raise ValueError('Duplicate backup file')
+                    for number,local in enumerate(locals_):
+                        if local.resolve().parent!=backup_root.resolve() or local.stat().st_size!=sizes[path]:
+                            raise ValueError('Backup file path or length differs')
                         with local.open('rb') as stream:
-                            expected=record['sha256_copies'][number-1] if 'sha256_copies' in record else record['sha256']
-                            if hashlib.file_digest(stream,'sha256').hexdigest()!=expected:
-                                raise ValueError('Backup file hash differs')
+                            digest=hashlib.file_digest(stream,'sha256').hexdigest()
+                        target=record['sha256_copies'][number] if path==USER+'2' and 'sha256_copies' in record else record['sha256']
+                        if digest!=target:raise ValueError('Backup file hash differs')
                     result['backups'][path]=record
                 result['backup_evidence']=str(backup_root.resolve())
-            elif live_record:result['backups']['/dev/nflasha']=live_record
-            for path in (() if a.backup_evidence else (p for p in backup_paths if not (live_record and p=='/dev/nflasha'))):
-                hashes_seen=[];size=BLOCK_SIZES[path]
+            for path in (() if a.backup_evidence else backup_paths):
+                hashes_seen=[];size=sizes[path]
                 for number in (1,2):
                     progress('backup',device=path,copy=number,bytes=0,total=size)
                     digest=hashlib.sha256();local=a.output/(path.rsplit('/',1)[-1]+f'-{number}.bin')
@@ -206,7 +218,7 @@ def main():
                         def update(count,total):
                             if count-last[0]>=16*1024*1024 or count==total:
                                 last[0]=count;progress('backup',device=path,copy=number,bytes=count,total=total)
-                        read_file(camera.dev,path,Sink(),size,600,update)
+                        read_file(camera.dev,path,Sink(),size,600,update,profile=profile)
                     hashes_seen.append(digest.hexdigest())
                 if hashes_seen[0]!=hashes_seen[1]:
                     if path!='/dev/nflasha2':raise ValueError('Double backups differ: '+path)
@@ -219,6 +231,14 @@ def main():
                         'all_other_files_content_equal':True,'project_does_not_modify_excluded_file':True}
                 else:result['backups'][path]={'bytes':size,'sha256':hashes_seen[0],'copies':2}
                 (a.output/'backups.json').write_text(json.dumps(result['backups'],indent=2)+'\n')
+            for path in RAW[1:]:
+                if result['backups'][path]['sha256']!=differences['device_hashes'][path][0]:
+                    raise ValueError('Boot or WBI backup changed since shared review')
+            settings=[(backup_root/f'nflasha2-{n}.bin').read_bytes() for n in (1,2)]
+            for image in settings:
+                if len(image)!=sizes[USER+'2'] or settings_body(image)!=storage['body_sha256']:
+                    raise ValueError('Settings backup belongs to another camera')
+            if settings[0]!=settings[1]:check_etools(settings)
             wbi_path=backup_root/'nflasha5-1.bin'
             with wbi_path.open('rb') as stream:wbi_header=stream.read(512)
             if wbi_header!=bytes(512) and wbi_header[:4]!=b'WBI1':raise ValueError('Unknown WBI header')

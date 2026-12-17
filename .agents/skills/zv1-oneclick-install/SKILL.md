@@ -93,6 +93,8 @@ description: Guided one-click installation, offline gate verification, shared ba
 
 ---
 
+**进入下一步前核对存储规格。** `READ_ONLY`（1888 / 2 / 2 MiB）仅限已授权的只读核验和双备份。关闭会话、恢复驱动并复核备份后停止，禁止进入 LUT 探针、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续。 详见[共用备份指南](../../../docs/install-wifi.md#storage)。
+
 ## 第四步：Phase 3–5 安装、冷启动验收与交付
 
 1. **同时装 LUT + Wi-Fi 的顺序**：先完成 **LUT 安装 + 冷启动 #1 验收**，再执行 **Wi-Fi 安装 + 冷启动 #2 验收**。详情与全部命令见 [docs/ai-install.md](../../../docs/ai-install.md)、[docs/install-lut.md](../../../docs/install-lut.md) 与 [docs/install-wifi.md](../../../docs/install-wifi.md)。

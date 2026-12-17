@@ -28,7 +28,8 @@
 2. **LUT 原厂 QEMU 门禁**：必须跑通 `tools/qemu/test_zv1_lut_loader_qemu.py` 与 `review_lut.py`，禁止用 Unicorn 替代或手改 JSON。Windows Python 仅能调用 Windows 版 QEMU；WSL 编译的 ELF 必须在 WSL 内测试。
 3. **禁止 `dlopen` 方案**：LUT 只用 freestanding `libzvc_preload.so`、插件自有 12 KiB 空间与 View 32。
 4. **Wi-Fi 唯一写入锁**：只支持 `CN` + `54 / 00 / 09 / 09`；`CautionConfig.so` `0xCAFB00` `15→0B`，三属性 `01071C54=01 / A5000B=02 / A5000C=16`，机型属性 `54` 不变。
-5. **同时安装 LUT + Wi-Fi 顺序**：先做共用双备份 `preflight-second` → 先装 LUT 并冷启动验收 → 再装 Wi-Fi 并冷启动验收。
+5. **存储规格与安装顺序**　`READ_ONLY`（1888 / 2 / 2 MiB）仅限已授权的只读核验和双备份。关闭会话、恢复驱动并复核备份后停止，禁止进入 LUT 探针、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续。
+   **同时安装 LUT + Wi-Fi 顺序**：先做共用双备份 `preflight-second` → 先装 LUT 并冷启动验收 → 再装 Wi-Fi 并冷启动验收。
 6. **单会话与 Windows 驱动前置/恢复**：严禁双 USB 代理并发；长备份观察 `progress.json` 不重发；Windows 执行驱动切换前必须确认存在 `tools/wdi/x64/wdi-simple.exe` 且处于管理员 PowerShell 7（缺少则停止并引导机主准备），每次硬件操作结束必须在 `finally` 执行 `pwsh -File scripts/restore_camera_drivers.ps1` 并核对 `USBSTOR`。
 7. **超时即停并读回**：掉线/超时不代表未写入，禁止自动重试，先读回设备与事务状态。
 8. **诚实汇报**：`installed_waiting_for_activation` / `verified_waiting_for_restart` ≠ 成功；必须等机主断电取电池冷启动（约 30 秒）并验收真机功能，最后交付 `private/installation-summary.json`。

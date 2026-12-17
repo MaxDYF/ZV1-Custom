@@ -1,9 +1,13 @@
 """ZV-1-specific guards around the upstream byte writer and Backup action."""
-import io,json,hashlib,secrets,os
+import io,json,hashlib,secrets,os,sys
 from pathlib import Path
-import zve10_backup_properties as properties
 
 ROOT=Path(__file__).resolve().parents[2]/'build_out/wifi'
+sys.path[:0]=[str(ROOT.parents[1]/'tools/flash'),str(ROOT.parents[1]/'vendor/toolkit')]
+import zve10_backup_properties as properties
+from zv1_storage import observe
+from review_backups import review
+
 FACTORY='5b0152c3c936a26b2638023916bc739e2ec54804240296fe8f16af36d22cd11a'
 PATCHED='34ff075845b6b897ed6b0af7e310d209ea7d4eb8ac9afbcedcddabd45823367f'
 SIZE=16453532;OFFSET=0xcafb00;TARGET='/usr/lib/CautionConfig.so'
@@ -44,23 +48,9 @@ class Installer:
         if len(rows)!=1 or rows[0][0]!='/dev/nflasha15' or rows[0][2]!='ext2' or 'ro' not in rows[0][3].split(','):
             raise ValueError('Expected read-only /usr on nflasha15')
     def require_backups(self):
-        p=ROOT/'preflight-second';state=json.loads((p/'state.json').read_text())
-        if state.get('state')!='closed' or not state.get('terminal_disabled') or not state.get('service_returned'):
-            raise ValueError('Completed read-only preflight required')
-        expected={'/dev/nflasha':1954545664,'/dev/nflashaB0':4194304,'/dev/nflashaB1':4194304,'/dev/nflasha5':62914560}
-        for device,size in expected.items():
-            r=state['backups'][device]
-            if len(r['copies'])!=2:raise ValueError('Two backups required')
-            for record in r['copies']:
-                file=p/record['file']
-                with file.open('rb') as stream:digest=hashlib.file_digest(stream,'sha256').hexdigest()
-                if record['bytes']!=size or file.stat().st_size!=size or digest!=record['sha256']:
-                    raise ValueError('Saved backup verification failed')
-            if not r['identical']:
-                if device!='/dev/nflasha':raise ValueError('B0/B1/WBI copies differ')
-                review=json.loads((p/'backup-differences-reviewed.json').read_text())
-                if review.get('only_changed_file')!='/setting/.etools' or review.get('all_other_partitions_byte_identical') is not True or review.get('sha256_copies')!=[x['sha256'] for x in r['copies']]:
-                    raise ValueError('Unexplained live backup differences')
+        profile,storage=observe(self.camera,self.run)
+        profile.require_installable()
+        review(ROOT/'preflight-second',live=storage)
         self.event('two-pass-backups-verified')
     def patch_file(self,action,before):
         before_hash,after_hash=(FACTORY,PATCHED) if action=='patch' else (PATCHED,FACTORY)

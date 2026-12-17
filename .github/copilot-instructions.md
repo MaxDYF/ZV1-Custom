@@ -11,6 +11,8 @@
 
 ## 核心约束
 
+`READ_ONLY`（1888 / 2 / 2 MiB）仅限已授权的只读核验和双备份。关闭会话、恢复驱动并复核备份后停止，禁止进入 LUT 探针、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续。
+
 1. **严禁绕过门禁**：绝不修改或跳过固件 SHA-256、原字节校验、QEMU 原厂加载器检查（`test_zv1_lut_loader_qemu.py`）或双备份差异解析（`review_backups.py`）。
 2. **硬件授权边界**：任何仓库/文档修改或离线构建请求都不代表授权操作相机。未明确授权前只执行离线命令。
 3. **单一 USB 会话与 Windows 驱动前置/恢复**：禁止并发 USB 代理；Windows 硬件操作前必须先核对存在 `tools/wdi/x64/wdi-simple.exe`（开源 `libwdi`，含 `libusb0` 资源）及管理员 PowerShell 7，缺少则停止并引导用户先安装；操作结束必须执行 `pwsh -File scripts/restore_camera_drivers.ps1` 并确认 `USBSTOR`。

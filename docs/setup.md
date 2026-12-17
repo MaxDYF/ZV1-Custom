@@ -11,7 +11,8 @@
 | 检查项 | 要求 | 说明 |
 | --- | --- | --- |
 | **目标机型与固件** | 第一代 Sony ZV-1，固件 `2.01`（`29114_04.2021031701`） | 不适用 ZV-1 II / ZV-1F / ZV-E10 |
-| **磁盘空间** | 至少 **12 GiB** 可用空间 | 两份完整用户区备份约 3.91 GB，另有 B0/B1/WBI/工作/设置分区备份，需另留余量 |
+| **存储规格** | [核对用户区和两个启动区](install-wifi.md#storage) | 1864 / 4 / 4 MiB 可进入安装检查。1888 / 2 / 2 MiB 仅限只读。其他组合停止。 |
+| **磁盘空间** | 至少 **12 GiB** 可用空间 | 共用双备份的 8 个原始文件合计 3864 MiB 或 3904 MiB，另为快照、工作区和历史备份预留空间 |
 | **基础软件** | Git、`uv`、Python 3.11+ | 依赖版本锁定在 `uv.lock` |
 | **Windows 专用** | PowerShell 7（`pwsh`）+ 原生 Arm GNU Toolchain（免 WSL），或改用 WSL Ubuntu | 安装原生 `arm-none-eabi-gcc`（加入 `PATH` 或设 `ZVC_ARM_TOOLCHAIN`）即可**纯 Windows 免 WSL 运行**；安装 LUT 还需 MinGW `gcc` 跑两项 C11 宿主机单测 |
 | **Windows USB 工具** | `zadig-2.8.exe` 或 `tools/wdi/x64/wdi-simple.exe` | 官方 [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) 仅发布 GUI 工具 `zadig-2.8.exe`（可手动安装 `libusb-win32`）；如需自动化脚本，需从 `pbatard/libwdi` + 开源 `libusb-win32` 源码编译 `wdi-simple.exe` |
@@ -77,6 +78,7 @@ firmware/zv1-2.01/
 
 | 文件 | 必须匹配的期望值 |
 | --- | --- |
+| `0300_partconf/partinf.conf` SHA-256 | `ef8e3fc0a1fe2ca8d2c5cb2a167e7864066810bc6f120932ff1d60b9995b9810` |
 | `version.txt` | `29114_04.2021031701` |
 | `av-cam.bin` SHA-256 | `48db9510ba1ae2e21b68b2db932755de1e6b83c47f6be084e18eddacd85912aa` |
 | `viewUnified2.so` SHA-256 | `6df626f5ea17970ddd48aeca52eeb924d119b22b8ed491ee643c907b033a840e` |

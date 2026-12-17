@@ -6,7 +6,16 @@
 
 ---
 
-## 2026-12-05 — 网络休眠冲突正式修复（现行版本）
+## 2026-12-18 — 1888 MiB 用户区、双 2 MiB 启动区的只读适配
+
+- 针对 [Issue #5](https://github.com/MaxDYF/ZV1-Custom/issues/5)，新增 `READ_ONLY` 规格。支持检查分区起点、采集快照和双备份，完成复核后停止。新规格尚未真机验证，未开放安装。
+- 两种规格均按官方 2.01 分区表检查 16 个非空分区。复核时检查独立副本、WBI 对应区间和机身标识，拒绝短读、混合布局和其他机身的备份。
+- **升级提示**　旧版备份缺少新证据，请完整保留。使用新版安装器前，按[双备份指南](docs/install-wifi.md#storage)新建会话采集，勿修改历史记录。
+- [离线验证记录与实机反馈范围](docs/records/2026-12-18-emmc.md)
+
+---
+
+## 2026-12-05 — 网络休眠冲突正式修复
 
 - **生产修复**：将校色后台服务与菜单客户端的单实例/事务互斥从 `/tmp_network` 文件锁迁移至抽象 `AF_UNIX/SOCK_DGRAM` 地址，不再占用原厂网络模块需要卸载的 `/tmp_network` tmpfs；目录重新挂载后由存活服务用自有原厂基准补建状态与恢复记录。
 - **离线验证**：`tools/qemu/test_lcd_network_suspend.py` 加载原厂 `libInfraNetInitializer.so` 卸载路径原始 ARM/Thumb 指令，通过校色开/关各 20 轮真实 Linux `umount` 回归，并与 199 键原厂 UI 回放、20 个 RAM 检查点共同通过 `review_lut.py` 审核。

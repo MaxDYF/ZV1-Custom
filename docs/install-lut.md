@@ -62,6 +62,8 @@ uv run python tools/build/review_lut.py
 
 ## 2. 备份与真机预检
 
+先检查[存储规格](install-wifi.md#storage)。`1888 / 2 / 2 MiB` 只允许共用只读双备份与离线复核，到此停止，不进入探针、RAM 预检、安装或升级。原规格 RAM 预检必须传入 `--live-snapshots`，正式安装必须传入对应的 `--backup-evidence`，两个阶段均重验同一机身的共用备份。
+
 1. 先执行 `uv run python tools/build/build_wifi.py` 准备共用备份预检所需的候选元数据（这一步不安装 Wi-Fi）。
 2. 获得机主对 USB 服务操作、备份和 RAM 入口测试的授权后，按 [Wi-Fi 指南第 2 节](install-wifi.md#2-双备份会话) 做完整双备份（目录为 `build_out/wifi/preflight-second`）并关闭会话；这一步并不安装 Wi-Fi。该备份预检面向原厂 Wi-Fi 属性，已修改机身需先检查状态而非重置属性。所有备份只存本地。
 3. 运行只读探针（显式加载只读内核入口检查模块，并在完成后卸载）：

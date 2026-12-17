@@ -6,23 +6,22 @@ with an explicit 60 MiB limit for the verified WBI partition.
 import struct
 import time
 import re
+from zv1_storage import Profile, RAW
 
 HEADER=struct.Struct('<IHHBBBB')
 
 
-BLOCK_SIZES={'/dev/nflasha':1908736*1024,'/dev/nflashaB0':4*1024*1024,
-             '/dev/nflashaB1':4*1024*1024,'/dev/nflasha2':20*1024*1024,
-             '/dev/nflasha10':12*1024*1024,'/dev/nflasha5':60*1024*1024}
-
-
-def read_file(device,path,sink,expected,seconds=180,progress=None):
-    if path in BLOCK_SIZES:
-        if expected!=BLOCK_SIZES[path]:raise ValueError('Unexpected block-device capacity')
+def read_file(device,path,sink,expected,seconds=180,progress=None,*,profile=None):
+    if path in RAW[:3] and not isinstance(profile,Profile):
+        raise ValueError('Verified storage profile required for user/boot read')
+    sizes=(profile or Profile.ORIGINAL).sizes
+    if path in sizes:
+        if expected!=sizes[path]:raise ValueError('Unexpected block-device capacity')
     elif not (path.startswith('/setting/zvc/') or path.startswith('/tmp_network/zv1lut-install/') or
               path in ('/etc/ld.so.preload','/etc/ld.so.preload.zv1lut.new') or
               re.fullmatch(r'/etc/\.zvc-[0-9a-f]{8}(?:\.old)?',path)):
         raise ValueError('Path outside LUT installation scope')
-    bound=BLOCK_SIZES.get(path,60*1024*1024)
+    bound=sizes.get(path,60*1024*1024)
     if not 0<=expected<=bound:raise ValueError('Read size exceeds bound')
     name=path.encode('ascii');name+=b'\0'*(4-len(name)%4)
     request=struct.pack('<HH',2,len(name))+name

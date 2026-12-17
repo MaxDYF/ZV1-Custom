@@ -181,6 +181,9 @@ uv run python tools/fwtool/fwtool.py unpack -f "<固件DAT路径>" -o firmware/z
 
 ---
 
+> [!IMPORTANT]
+> 检查 `inspect` 返回的 `storage_profile`。`READ_ONLY`（1888 / 2 / 2 MiB）仅限已授权的只读核验和双备份。关闭会话、恢复驱动并复核备份后停止，禁止进入 LUT 探针、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续。缺少布局与机身证据的历史备份须保留并重新采集，见[存储规格说明](install-wifi.md#storage)。
+
 ### Stage 3A：LUT 真机探针 → RAM 预检 → 持久安装 → 冷启动 #1
 
 > [!WARNING]

@@ -14,6 +14,7 @@ import sys
 import zlib
 
 from zv1_lut_transport import read_file
+from zv1_storage import observe
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -257,6 +258,8 @@ def main():
                 if not camera.dev.readTerminal():
                     break
             adapter.check()
+            profile,_=observe(camera,adapter.shell)
+            profile.require_installable()
             if a.skip_capacity_check:
                 result['capacity_check']=dict(status='skipped_at_user_request')
             else:
