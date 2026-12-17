@@ -1,73 +1,75 @@
-[← 文档中心](README.md) · [环境准备](setup.md) · [记录归档](records/README.md) · [更新日志](../CHANGELOG.md)
+**English** | [简体中文](zh-CN/recovery.md)
 
-# 恢复与故障处理
+[← Documentation Hub](README.md) · [Environment Setup](setup.md) · [Records Archive](records/README.md) · [Changelog](../CHANGELOG.md)
 
-## 快速故障速查表
+# Recovery & Troubleshooting
 
-| 故障现象 | 立即停止动作 | 首选排查与处理入口 |
+## Quick Triage Table
+
+| Symptom | Immediate Stop Action | Primary Triage & Handling |
 | --- | --- | --- |
-| **USB 掉线 / 请求超时 / 退出码异常** | **禁止自动重试**、禁止盲目关机 | 保留日志与请求文件，先读回当前状态，必要时恢复驱动 |
-| **命令退出码 2 / 未连接** | 不要重复覆盖现有备份目录 | 检查 MSC (`0C1A`) / 服务 (`0336`) PID 与驱动，重连使用全新目录 |
-| **`Unexpected block geometry` 或分区起点不符** | 停止，不要扩大允许容量 | 对照[规格表](install-wifi.md#storage)。旧版遇到 1888 / 2 / 2 MiB 时可保留记录，改用新版只读核验。新版仍拒绝时保留现场，不推算缺失起点。 |
-| **`READ_ONLY` 或 `read_only: true`** | 完成已授权的只读步骤后停止 | 关闭会话、恢复驱动并复核已采集的双备份。不要进入 LUT 探针、WBI 写入或 Wi-Fi 安装。 |
-| **`Missing geometry and identity evidence`** | 保留旧目录及其中全部文件 | 新版无法从旧记录还原实测起点。先私下归档旧目录，再按[双备份步骤](install-wifi.md#storage)重新采集。机身标识不符时先核查相机及备份来源。 |
-| **双备份不一致** | 停止任何写入 | 用 `review_backups.py` 按 FAT 内容解释；`/.etools` 以外差异一律停止 |
-| **无法导入模块 / 依赖错误** | 不要跳过固件指纹 | 核对固定提交、`uv.lock`、`tools/setup_sources.py`、`tools/doctor.py` |
-| **Wi-Fi 写入失败或半状态** | 不要重复发送 `apply` | 核查库哈希、属性与 `/usr` 只读挂载；用 `restore-ro` / `rollback` |
-| **冷启动后旧 Wi-Fi 菜单仍在** | 不要盲目重写补丁 | 检查 WBI 状态与启动日志（参见 [Wi-Fi 指南第 3 节](install-wifi.md#3-wbi-门禁)） |
-| **需要停用 LUT 下次启动加载** | 不要直接删库或强清 preload | 运行 `tools/flash/disable_lut.py` 创建 `zvc.disable` |
+| **USB disconnect / Request timeout / Abnormal exit code** | **Never auto-retry**; do not blindly power off | Preserve logs and request files, read back current state first, restore drivers if needed |
+| **Exit code 2 / Not connected** | Do not overwrite an existing backup directory | Check MSC (`0C1A`) / service (`0336`) PID and driver; reconnect with a fresh output directory |
+| **`Unexpected block geometry` or partition start mismatch** | Stop; never widen allowed sizes | Compare against the [layout table](install-wifi.md#storage). If older tools hit `1888 / 2 / 2 MiB`, preserve old records and switch to updated read-only inspection. If updated tools still reject, keep evidence and never guess missing starts. |
+| **`READ_ONLY` or `read_only: true`** | Stop after finishing authorized read-only steps | Close session, restore drivers, and review captured double backups. Never proceed to LUT probe, WBI write, or Wi-Fi install. |
+| **`Missing geometry and identity evidence`** | Preserve the old directory and all its files | New tools cannot reconstruct measured starts from legacy logs. Archive the old folder privately and re-capture per [double-backup steps](install-wifi.md#storage). On identity mismatch, verify camera and backup provenance. |
+| **Double-backup mismatch** | Stop all writes | Inspect FAT contents via `review_backups.py`; stop on any difference outside `/.etools` |
+| **Import error / Dependency failure** | Never bypass firmware fingerprints | Verify pinned commits, `uv.lock`, `tools/setup_sources.py`, and `tools/doctor.py` |
+| **Wi-Fi write failure or partial state** | Do not re-send `apply` | Inspect library hash, properties, and `/usr` ro mount; use `restore-ro` / `rollback` |
+| **Old Wi-Fi menu persists after cold start** | Do not blindly re-patch | Inspect WBI state and boot logs (see [Wi-Fi Guide Section 3](install-wifi.md#3-wbi-gate)) |
+| **Need to disable LUT on next cold boot** | Never delete libraries or force-clear preload | Run `tools/flash/disable_lut.py` to write `zvc.disable` |
 
 ---
 
-## 1. 通用规则
+## 1. General Rules
 
 > [!CAUTION]
-> **任何异常后的第一原则**  
-> 先记录最后一个已核对的状态和最后一个可能已执行的写动作。**USB 掉线、命令超时、退出码异常均不证明“未写入”**。停止自动重试，保留所有备份、日志和请求文件。不要先关机赌恢复，不要把 `/usr` 留在可写挂载。必须核对后再决定重启。
+> **First Principle After Any Anomaly**  
+> Record the last verified state and the last potentially executed write action first. **USB disconnects, command timeouts, and abnormal exit codes never prove "nothing was written."** Stop automatic retries and preserve all backups, logs, and request files. Do not power-cycle blindly hoping for recovery, and never leave `/usr` mounted writable. Inspect state before rebooting.
 
-- **无法导入模块/库**：核对固定提交、`uv.lock`、`tools/doctor.py`，不跳过固件指纹。
-- **USB 未连接/退出码 2**：检查 MSC/服务 PID 和驱动；只对正确设备切换，重连使用全新输出目录。
-- **双备份不一致**：按 FAT 内容解释；除 `/.etools` 范围外一律停止。两份运行快照不是完整原子备份保证。
-- **Wi-Fi 写入失败**：检查完整库哈希、属性和 `/usr` 只读；状态未知时不重复 `apply`。回退指令见 [Wi-Fi 安装指南第 6 节](install-wifi.md#6-回退)。
-- **WBI 已失效**：不要重复处理。必须保存本机原备份并确认只有前 512 字节变化。
-- **Sony FileControl 与 eMMC 禁区**：严禁通过 Sony FileControl 直接读取 `/proc` 或 `/sys` 伪文件（`st_size` 与实际内容不一致可能触发相机端 `Serialize/abort`）；也不要 `cat` eMMC 驱动的 `ext_csd` 节点（其 live-read 助手在异常分支可能改写配置）。
-- **Windows 驱动收尾**：任何实机交互中止后，务必运行 `pwsh -File scripts/restore_camera_drivers.ps1` 并确认恢复为 `USBSTOR`。
+- **Module / library import failure**: Check pinned commits, `uv.lock`, and `tools/doctor.py`; never bypass firmware fingerprints.
+- **USB disconnected / exit code 2**: Check MSC/service PID and driver; switch only the matching PID and use a fresh output directory on reconnect.
+- **Double-backup mismatch**: Explain strictly via FAT contents; abort on anything outside `/.etools`. Two live snapshots do not guarantee an atomic mirror.
+- **Wi-Fi write failure**: Check full library hash, properties, and `/usr` read-only status; never repeat `apply` on unknown state. See [Wi-Fi Guide Section 6](install-wifi.md#6-rollback) for rollback.
+- **WBI already invalid**: Never re-run WBI invalidation. Keep the body's original backup and confirm only the first 512 bytes changed.
+- **Sony FileControl & eMMC Restrictions**: Never read `/proc` or `/sys` pseudo-files directly via Sony FileControl (`st_size` mismatches can trigger camera-side `Serialize/abort`), and never `cat` the eMMC driver's `ext_csd` entry (its live-read helper can mutate config on error paths).
+- **Windows driver cleanup**: After any aborted hardware interaction, always run `pwsh -File scripts/restore_camera_drivers.ps1` and confirm restoration to `USBSTOR`.
 
 ---
 
-## 2. LUT 停用
+## 2. LUT Disable
 
-能进入相机菜单时先选择 **“关闭”**。如果需要禁止下一次冷启动继续加载插件：
+When the camera menu is accessible, set the LUT toggle to **"关闭" (OFF)** first. To prevent the plugin from loading on the next cold boot:
 
 ```powershell
 uv run python tools/flash/disable_lut.py --output private/lut-disable-01 --write
 ```
 
-- 此脚本核对固件版本和已有插件 preload 行，只创建 `/setting/zvc/zvc.disable` 并回读，不清空用户配置、不删除滤镜包。
-- 返回状态为 `disabled_waiting_for_cold_start`（当前已加载内核模块不会立即卸载）。关闭服务、恢复驱动、冷启动后确认原厂行为；有效旧 WBI 必要时依 [WBI 门禁](install-wifi.md#3-wbi-门禁) 单独处理。
-- 原有上游维护锁停用/移除 preload 的实现保存在 `vendor/custom-lut/tools/uninstall.py`，其默认传输是上游机型，**不要直接用它连接 ZV-1**。当前 ZV-1 简化停用入口为上面的 `disable_lut.py`。
+- This checks the firmware version and existing preload entries, writes only `/setting/zvc/zvc.disable`, and reads it back without wiping user configs or look packs.
+- Returns `disabled_waiting_for_cold_start` (an already-loaded kernel module does not unload live). Close the service, restore drivers, cold-start, and confirm stock behavior; handle any valid legacy WBI separately per [WBI Gate](install-wifi.md#3-wbi-gate).
+- Upstream maintenance-lock/preload removal lives in `vendor/custom-lut/tools/uninstall.py`, whose default transport targets upstream models—**never run it directly against a ZV-1**. Use `disable_lut.py` above on ZV-1.
 
 ---
 
-## 3. 启动项异常但 Sony 文件通道仍可访问
+## 3. Broken Startup Entry with Sony File Channel Still Reachable
 
-历史故障曾通过直接 Sony 文件协议恢复，不启动 shell 或新程序。**仅当对应安装报告明确证明原 preload 不存在、且保存的 `preload-before.bin` 为空时**，方可执行：
+Past incidents were recovered via direct Sony file protocol without launching a shell or new binaries. **Only when the corresponding install report proves no prior preload existed and the saved `preload-before.bin` is empty**, run:
 
 ```powershell
 uv run python tools/flash/recover_zv1_lut_startup.py --pmca-root tools/Sony-PMCA-RE --previous private/lut-install-01 --output private/lut-recovery-01
 ```
 
-必须得到 `startup_preload_cleared` 和空文件读回。原来有其他 preload 条目的机身**不能**套用此清空脚本，应依据本机原文件逐项恢复并保持其他插件条目。脚本故意拒绝不符合历史条件的输入。
+Require `startup_preload_cleared` and an empty file readback. Bodies that originally had other preload entries **must not** use this clear script; restore line-by-line from the body's original file while preserving other plugins. The script intentionally rejects inputs that do not match the historical condition.
 
 ---
 
-## 4. USB 完全不可访问
+## 4. USB Completely Unreachable
 
-ZV-1 已知最小修复目标是工作 FAT 分区 `/dev/nflasha10` 中的启动项，但**本项目没有验证 ZV-1 硬件救砖实现**。  
-不要使用 ZV-E10 fastboot payload、WBI 偏移 `0x2C000`、`300MB /usr` 镜像或他机备份。请保留本机完整双备份，由具备 ZV-1 硬件恢复条件的人处理。这里的恢复能力明确依赖服务通道仍可用，不能宣称任何情况下都能救砖。
+The minimal known repair target on ZV-1 is the startup entry in the working FAT partition `/dev/nflasha10`, but **this project has no verified hardware unbrick implementation for ZV-1**.  
+Never use ZV-E10 fastboot payloads, WBI offset `0x2C000`, `300MB /usr` images, or backups from another camera. Preserve your body's complete double backup and seek someone equipped for ZV-1 hardware recovery. Recovery tooling here explicitly depends on the service channel remaining reachable and cannot claim universal unbrick capability.
 
 ---
 
-## 相关归档
+## Related Archives
 
-- 历史故障调查、生命周期修复记录与网络休眠冲突定位档案，请参阅 [记录归档索引](records/README.md) 与 [更新日志](../CHANGELOG.md)。
+- For historical incident investigations, lifecycle fix records, and network suspend lock conflict archives, see the [Records Archive Index](records/README.md) and [Changelog](../CHANGELOG.md).

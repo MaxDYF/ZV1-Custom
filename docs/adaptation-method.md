@@ -1,101 +1,103 @@
-[← 文档中心](README.md) · [成功经验与边界](experience.md) · [记录归档](records/README.md) · [更新日志](../CHANGELOG.md)
+**English** | [简体中文](zh-CN/adaptation-method.md)
 
-# ZV-1 原有适配方案与方法记录
+[← Documentation Hub](README.md) · [Experience & Boundaries](experience.md) · [Records Archive](records/README.md) · [Changelog](../CHANGELOG.md)
+
+# ZV-1 Original Adaptation Method & Research Workflow
 
 > [!NOTE]
-> **技术研究归档说明**  
-> 本页保留原有研究方案的演进、推导和复核方式，作为安装流程以外的技术文档。源码主线采用已成功的最终方案；历史失败路线保留在说明中，不恢复为可安装入口。原 `ZVE10-Astra-Public` 工作区没有被改写。
+> **Technical Research Archive Notice**  
+> This page preserves the evolution, derivation, and verification methodology of the original port as technical documentation separate from the standard install flow. The main source tree uses the finalized passing implementation; historical failed approaches remain documented here and are never restored as installable entrypoints. The original `ZVE10-Astra-Public` workspace was left untouched.
 
 ---
 
-## 1. 分层复用而非整机跨代移植
+## 1. Layered Reuse Instead of Cross-Generation Porting
 
-原项目的 ASTRA 跨代 UI 与本次 ZV-1 功能适配应区分：LUT 复用开源 `ZV-E10-Custom-LUT` 的配方协议、内核模块、原厂菜单和安装事务；Wi-Fi 复用开源工具的 Sony 服务通道及 Backup 保存接口。ZV-1 继续运行本机原厂系统，不需要移植 ZV-1M2 的 `appFw.so`、`libObj` 或整套 ASTRA 资源。
+Distinguish ASTRA cross-generation UI porting from this ZV-1 feature adaptation: LUTs reuse the open-source `ZV-E10-Custom-LUT` recipe protocol, kernel module, stock menu hooks, and install transaction; Wi-Fi reuses open-source Sony service-channel and Backup save primitives. ZV-1 continues running its native stock OS without porting ZV-1M2 `appFw.so`, `libObj`, or ASTRA assets.
 
-固定上游提交后核对每份源码，先建立 ZV-1 2.01 指纹和原字节门禁。新固件不是改一个版本字符串即可支持，必须从入口、ABI、映射、内核结构重新复核。
+Pin upstream commits and verify every source file, establishing ZV-1 2.01 fingerprints and original-byte gates first. Supporting a new firmware version is never a one-line version string edit—entrypoints, ABIs, mappings, and kernel structs must all be re-derived.
 
 ---
 
-## 2. 成像模块移植
+## 2. Imaging Module Porting
 
-### 地址和 ABI
+### Addresses & ABI
 
-已确认 LIRO 加载基址 `0x635c6000`。四条路径按文件偏移定位，再加基址得到运行地址：
+Confirmed LIRO load base `0x635c6000`. Four hook sites are located by file offset plus load base:
 
-| 功能 | 文件偏移 | 运行 VA |
+| Hook | File Offset | Runtime VA |
 | --- | --- | --- |
-| 矩阵/色度协调器 | `0x82e7a8` | `0x63df47a8` |
-| 网格适配 | `0x831ee4` | `0x63df7ee4` |
-| 取景 Gamma | `0x8608f2` | `0x63e268f2` |
-| 拍照 Gamma 尾部 | `0x86c744` | `0x63e32744` |
+| Matrix / Chroma Coordinator | `0x82e7a8` | `0x63df47a8` |
+| Grid Adapter | `0x831ee4` | `0x63df7ee4` |
+| Live-View Gamma | `0x8608f2` | `0x63e268f2` |
+| Still Capture Gamma Tail | `0x86c744` | `0x63e32744` |
 
-从每个调用点的原指令、寄存器输入、结构字段和返回协议推导，不能只按函数名字或相似反汇编替换。拍照重建 `S+0x3ca0` 和 `S+0x3e20`；用拍照函数自身 20 字节尾部挂钩，避免占用未证实的代码空洞。内核模块要求原厂 vermagic `3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7`、`struct module` `0x13c`、ARM32 `ET_REL` 与支持的 `ABS32`/`CALL`/`JUMP24` 重定位。
+Each site was derived from original instructions, register inputs, struct fields, and return conventions—never matched by symbol name or similar disassembly alone. Capture reconstructs `S+0x3ca0` and `S+0x3e20` and hooks the 20-byte tail of the capture function itself to avoid relying on unverified code caves. Kernel modules require stock vermagic `3.0.27_nl-rt106+ SMP preempt mod_unload ARMv7`, `struct module` size `0x13c`, ARM32 `ET_REL`, and supported `ABS32`/`CALL`/`JUMP24` relocations.
 
-### 逐层验证
+### Layered Verification
 
-1. 离线 SHA / 原字节 / ELF 段核对。
-2. Unicorn 执行实际 ARM 代码：算术、四处安装、每处拒绝与写失败回滚、关闭状态与原厂 ABI 对照。
-3. 真机只读探针先检查原指令和 LIRO，确认后卸载清理。
-4. RAM 成像模块默认关闭；记录四路调用后才启用。配方逐字节回读，检查 `generation`/`selection`/`mask`。
-5. 固定曝光和白平衡比较取景/JPEG；关闭应恢复原厂行为。视频独立验收。
+1. Offline SHA / original-byte / ELF section verification.
+2. Unicorn execution of real ARM code: color arithmetic, 4-site install, per-site rejection and write-fault rollback, and OFF-state ABI comparison against stock.
+3. On-camera read-only probe checking original instructions and LIRO, then unloading cleanly.
+4. RAM imaging module starts OFF; enabled only after recording calls across all 4 hooks. Recipes are read back byte-for-byte checking `generation`/`selection`/`mask`.
+5. Fixed-exposure and white-balance live-view/JPEG comparison; OFF must restore stock behavior. Video must be verified separately.
 
-`off` 仅关闭效果，模块没有卸载入口；真正移除需冷启动。原测试只证明功能链和保存 JPEG，不证明跨机型色彩模型准确。
-
----
-
-## 3. 原厂菜单移植与启动链
-
-旧工作区 `map_zv1_lut_ui.py` 通过 PLT 重定位符号、导出符号、私有函数指令相似度建立映射；同分候选必须拒绝。新仓库保留这个分析器，但常规构建改用固定的 ZV-1 映射元数据，免除用户准备 ZV-E10 固件。迁移其他版本时仍可用原映射方法重新推导。
-
-原生图标编号、19 行列表布局、标题和光标恢复必须逐项核对。`ViewCreativeStyleToInstance` 在 ZV-1 的注册号为 **32**；33 是白平衡。RW 数据的文件偏移与 RVA 差 `0x8000`。确认/保存/取消/保存失败保留原生行为；未映射的 SD 导入弹窗保持隐藏。
-
-最初自制 `dlopen` 预加载库引发 BusyBox `PC=0`，说明只做字节回读远远不够。最终保留上游无 `libc`/`libdl` 依赖的 `DT_INIT` 入口源码和静态加载器，额外预留自有 12 KiB 可执行空间，把菜单注入插件本身；不覆盖 Sony 库的 12,000 字节零区。远距离 value 跳转使用 14 字节完整原指令门禁和绝对跳转。
-
-启动前验证版本和六文件长度/CRC；暂停全部线程后再次检查入口和自有空间，采用写入日志回滚，最后恢复线程。`boot.guard` 限制失败启动，`zvc.disable` 允许停用。先在完整系统 QEMU 的原厂 `ld-2.11.2` + BusyBox 上验证环境 preload、全局 preload、子进程、`im` 分支、停用、保护和清空入口，再对相同哈希做真机 RAM 加载。
+`off` disables the effect only—the module has no unload entrypoint; full removal requires a cold boot. Original tests prove the functional pipeline and JPEG output only, not cross-body color model accuracy.
 
 ---
 
-## 4. LUT 原有拟合方法及后续修正
+## 3. Stock Menu Porting & Boot Chain
 
-### 原生配方表示
+The legacy `map_zv1_lut_ui.py` analyzer derived UI mappings from PLT relocation symbols, exports, and instruction similarity across private functions, rejecting tied candidates. This repo retains the analyzer, while regular builds consume pinned ZV-1 mapping metadata so users do not need ZV-E10 firmware. Future firmware ports can re-run the analyzer.
 
-最终配方使用 `3×3` 矩阵、8 项色度参数、96 点单调 10-bit Gamma、可选 `5×9×9` 网格（405 个打包词）。`zve10-look/1` / `ZVLOOK01` 为兼容协议名。每条和整包 CRC 校验，稳定 ID 用于保存配置，原厂菜单同时最多 18 条。
+Stock icon IDs, 19-row list layout, titles, and cursor restoration were verified individually. `ViewCreativeStyleToInstance` is registered at **32** on ZV-1 (33 is White Balance). RW file offset differs from RVA by `0x8000`. Confirm/save/cancel/save-failure preserve stock behavior; unmapped SD import popups stay hidden.
 
-### 上游响应模型及 ZV-1 代理适配
+An early custom `dlopen` preload library triggered BusyBox `PC=0`, proving byte readback alone is insufficient for boot safety. The final chain keeps upstream's `libc`/`libdl`-free `DT_INIT` entry and static loader while reserving a plugin-owned 12 KiB executable arena instead of overwriting 12,000-byte zero regions inside Sony libraries. Long-range value jumps use 14-byte original-instruction gates and absolute branches.
 
-原方案从上游默认配方与相机输入/目标样本拟合参数，使用线性和有效非线性色度网格响应两种模型交叉检查；配方可依风格分别拟合矩阵、色度、Gamma、网格。ZV-1 缺少完整实测 ISP 标定时使用邻近机型/前端代理，必须保留这一假设。共享 RAW 矩阵不代表整条 ISP 相同。
-
-### 原 Sigma / HNCS 路线
-
-早期 Sigma 从 DCP/LookTable/色调曲线及 XMP RGBTable 提取可移植目标；输入必须明确是线性 RAW、ProPhoto 还是 Sony Standard 后的 sRGB。不能把已经带 Sony 色调曲线的 JPEG 仅去 sRGB 编码后当线性原始输入，再套完整 DCP 曲线。
-
-早期 HNCS 将带 CLAHE 的照片处理烘焙为固定 LUT，存在根本表达限制：CLAHE 依赖空间邻域，固定点色映射无法复现。修正使用不含 CLAHE 的全局变体、浮点处理与明确白平衡/提亮/转换参数。旧 HNCS 其他风格仍按机主要求保存，但标为 `limited`，不能伪装成最终质量通过。
-
-### 高光审计与最佳版本选择
-
-除平均 ΔE00，还检查独立随机颜色、曝光射线、10,001 点灰阶、亮部颜色、首次单通道/全通道截断、灰阶下降、亮部斜率及误差分位数。2026-11-28 审计发现部分代理标定改变高光，`FL2`、`SH`、`Astia`、`Velvia`、`ProNegHi`、`Provia`、`GR_Positive`、`GR_Negative` 恢复原始条目。失败候选不能因用户希望安装而修改质量结论。
-
-后续 Sigma 四款使用最终 Sony Standard L50 / 全色卡拟合；HNCS 使用 Phocus 16-bit 全场景结果，保留空间留出、色彩留出和肤色评估。最终五款离线评估通过并并入已安装 18 款；仍不能宣称已在独立真实 ZV-1 多场景测得色彩精度。
-
-本仓库 `looks/catalog.json` 记录每款选择与别名；`looks/selection-evidence.json` 保存指标摘要。对同一目标优先采用最终通过且已安装版本；高光失败版本排除；不同输入域/不同目标不拿平均色差硬排名。只保留最终参数，不收录原始商业参考材料。
+At boot, version and 6-file lengths/CRCs are checked; all threads are paused, entrypoints and the plugin arena are re-verified, writes use a rollback journal, and threads are resumed. `boot.guard` bounds boot failures and `zvc.disable` allows disabling. Full-system QEMU with Sony `ld-2.11.2` + stock BusyBox verifies environment preload, global preload, child processes, `im` branches, disable, guard, and clear paths before testing identical hashes in camera RAM.
 
 ---
 
-## 5. Wi-Fi 推导与持久修改
+## 4. Original LUT Fitting Method & Subsequent Corrections
 
-从 `CautionConfig` 的 `_ZN34CmnViewSettingNodeWiFiSettingPage111_getSubNodeEv` 追踪机型属性读取和 Thumb TBB 跳表。ZV-1 `selector=0x54`，表位于 `0xCAFAF8`，对应项文件偏移 `0xCAFB00`；原 `0x15` 指向 `TypeYF/4`，改 `0x0B` 指向 `Type01/5`。通过全 256 个 selector 的 ARM 仿真证明只改变该机型分支，另测属性读取错误路径。`viewUnified2` 对 `0x01071C54` 的零值门禁独立验证。
+### Native Recipe Representation
 
-借用通用 Backup API 写三属性时保存原值和整个数据库快照，调用 Sony `saveBackup` 并即时读回，不直接编辑 BK4 数据库。菜单库使用只写一字节的 ARM syscall 助手，前后检查完整长度/SHA/唯一差异/inode；只在短事务内 `remount rw`，`finally` 恢复 `ro`，清除 RAM 助手。即使 `fsync` 出错也可能已经写入，事务停止后必须读回。
+Final recipes contain a `3×3` matrix, 8 chroma parameters, a 96-point monotonic 10-bit gamma curve, and an optional `5×9×9` grid (405 packed words). `zve10-look/1` / `ZVLOOK01` are kept as compatible protocol names. Per-entry and bundle CRCs protect integrity, stable IDs index saved configs, and the stock menu holds at most 18 entries.
 
-最后重新启动并从当前 `im.elf` 映射定位真实 Page1 对象，确认 `Type01/5`；再验证手机 5GHz 连接与传图。WBI 可能恢复旧菜单，文件正确不能直接当菜单已生效。
+### Upstream Response Model & ZV-1 Proxy Adaptation
+
+The original scheme fits parameters from upstream default recipes and input/target pairs, cross-checking linear and nonlinear chroma-grid models across matrix, chroma, gamma, and grid components. Lacking full measured ZV-1 ISP calibration, a neighboring-model/front-end proxy assumption is used and must stay documented—a shared RAW matrix does not imply identical downstream ISPs.
+
+### Original Sigma / HNCS Notes
+
+Early Sigma fits extracted portable targets from DCP/LookTable/tone curves and XMP RGBTables, distinguishing linear RAW, ProPhoto, and Sony-Standard-encoded sRGB inputs rather than feeding already tone-mapped JPEGs through a full DCP curve as linear raw.
+
+Early HNCS baked CLAHE-processed outputs into a static LUT, hitting a fundamental limitation: CLAHE depends on spatial neighborhoods that a point-color LUT cannot replicate. Revisions used non-CLAHE global variants with floating-point processing and explicit WB/exposure transforms. Legacy HNCS styles are retained at the owner's request as `limited` and must not be represented as quality-passed.
+
+### Highlight Audit & Best-Version Selection
+
+Beyond mean ΔE00, audits check random independent colors, exposure rays, 10,001-point grayscales, highlight colors, first single/all-channel clipping, grayscale monotonicity, highlight slope, and error percentiles. The 2026-11-28 audit caught highlight shifts from proxy calibration, restoring original upstream entries for `FL2`, `SH`, `Astia`, `Velvia`, `ProNegHi`, `Provia`, `GR_Positive`, and `GR_Negative`. Quality verdicts are never altered just because a user wants a candidate installed.
+
+Later Sigma 4 fits used Sony Standard L50 / full ColorChecker targets; HNCS used Phocus 16-bit full-scene outputs with spatial holdouts, color holdouts, and skin-tone checks. Five candidates passed offline checks and joined the 18-look installed batch, still without claiming multi-scene colorimeter accuracy on an independent ZV-1.
+
+`looks/catalog.json` records every selection and alias; `looks/selection-evidence.json` stores metric summaries. Passed and installed versions take priority per target; highlight-failing candidates are excluded; metrics across different input domains or targets are never ranked blindly. Only final parameters are stored—never original commercial reference assets.
 
 ---
 
-## 6. 今后适配新版本的顺序
+## 5. Wi-Fi Derivation & Persistent Modification
+
+Model-property reads and the Thumb TBB jump table were traced from `_ZN34CmnViewSettingNodeWiFiSettingPage111_getSubNodeEv` in `CautionConfig`. ZV-1 uses `selector=0x54` into table `0xCAFAF8`, corresponding to file offset `0xCAFB00`, changing `0x15` (`TypeYF/4`) to `0x0B` (`Type01/5`). Full 256-selector ARM emulation proved only this model branch changes, alongside property-read error-path tests. `viewUnified2`'s zero-check on `0x01071C54` was verified independently.
+
+Writing the three properties via the common Backup API saves original values and full DB snapshots, invokes Sony's `saveBackup`, and reads back immediately without raw BK4 editing. The menu library uses a 1-byte syscall ARM helper checking full length, SHA-256, single-byte diff, and inode before and after, remounting `/usr` `rw` only inside the short transaction, restoring `ro` in `finally`, and removing the RAM helper. Even an `fsync` error could mean a committed write, requiring readback after stopping.
+
+After reboot, inspecting the live Page1 object in `im.elf` confirms `Type01/5`, followed by smartphone 5GHz association and photo transfer tests. Valid WBI can revert the menu, so matching files on flash alone do not guarantee the new menu is active.
+
+---
+
+## 6. Recommended Order for Future Firmware Ports
 
 ```text
-保存原始输入和指纹 → 静态映射 → 实际 ARM 故障注入测试 → 原厂加载器仿真
-    → 本机双备份 → 只读探针 → RAM 测试 → 可回读的最小持久事务 → 冷启动/功能验收
+Preserve raw inputs & fingerprints → Static mapping → Real ARM fault-injection tests → Native loader QEMU
+    → On-camera double backup → Read-only probe → RAM test → Readback-verified minimal write → Cold start & functional check
 ```
 
-每一层的成功只证明该层；源文件、数据包、固件或编译器发生变化后重新建立对应证据。
+Passing one layer proves only that layer; re-establish corresponding evidence whenever sources, look packs, firmware, or compilers change.

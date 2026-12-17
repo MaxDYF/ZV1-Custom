@@ -1,27 +1,29 @@
-[← 文档中心](README.md) · [环境准备](setup.md) · [三页菜单与屏幕色彩](screen-color.md) · [5GHz Wi-Fi](install-wifi.md) · [故障恢复](recovery.md)
+**English** | [简体中文](zh-CN/install-lut.md)
 
-# 安装 ZV-1 自定义滤镜（LUT）
+[← Documentation Hub](README.md) · [Environment Setup](setup.md) · [3-Page Menu & Screen Color](screen-color.md) · [5GHz Wi-Fi](install-wifi.md) · [Recovery](recovery.md)
+
+# Installing ZV-1 Custom LUTs
 
 > [!NOTE]
-> **与 5GHz Wi-Fi 共存安装顺序**  
-> 如果计划同时安装 **LUT** 与 **5GHz Wi-Fi**，请先完成两者的离线构建，在原厂 Wi-Fi 状态下完成共用双备份（`build_out/wifi/preflight-second`），**先完成本页 LUT 安装与冷启动验收，再执行 [5GHz Wi-Fi 安装](install-wifi.md)**。
+> **Coexistence Order with 5GHz Wi-Fi**  
+> If you plan to install both **LUT** and **5GHz Wi-Fi**, complete both offline builds first, capture the shared double backup (`build_out/wifi/preflight-second`) while Wi-Fi is still stock, **complete this LUT installation and cold-start verification first, and then proceed to [5GHz Wi-Fi Installation](install-wifi.md)**.
 
-## 流程总览
+## Pipeline Overview
 
-| 阶段 | 核心命令 | 需要接相机？ | 必须通过的门禁 |
+| Stage | Core Commands | Camera Connected? | Mandatory Gates |
 | --- | --- | :---: | --- |
-| **1. 选款与构建** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | 否 | 内置三包核验、1–18 款配方、46 个加载器场景、三页菜单/定制图标/热切换/校色与只读采样器测试退出 `0` |
-| **2. 原厂 QEMU** | `test_lcd_service_qemu.py` + `test_lcd_process_lifecycle.py` + `test_lcd_network_suspend.py`（均保留原厂加载器门禁）+ `review_lut.py` | 否 | `native_loader_qemu_passed`、9 项标记全 `true`、`lcd_service_arm_qemu_passed`、`lcd_process_lifecycle_passed`、`lcd_native_network_suspend_passed`、`install-review.json` 哈希一致 |
-| **3. 共用双备份** | `build_wifi.py` + `preflight.py preflight-second` | **是** | `review_backups.py` 无未解释差异（详见 [Wi-Fi 第 2 节](install-wifi.md#2-双备份会话)） |
-| **4. 探针与 RAM 预检** | `probe_zv1_lut.py` + `install_zv1_lut_upstream.py --preflight-only` | **是** | `preflight_passed`、`native_preload_check_passed=true`、`terminal_disabled=true` |
-| **5. 持久安装** | `install_zv1_lut_upstream.py --backup-evidence ...` | **是** | `installed_waiting_for_activation`、`persistent_install_completed=true` |
-| **6. 恢复与冷启动** | `restore_camera_drivers.ps1` + 拔电池 30 秒开机 | **是/机主** | 第 7 个“自定义”三页菜单与定制图标、View 32 定制线框徽标与七项调节、四大品牌 18 槽位直选与 `MENU` 提交及 JPEG 解码正常 |
+| **1. Select & Build** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | No | Built-in 3-pack check, 1–18 recipes, 46 loader cases, 3-page menu / custom icons / hot-swap / calibration & read-only sampler tests exit `0` |
+| **2. Native QEMU** | `test_lcd_service_qemu.py` + `test_lcd_process_lifecycle.py` + `test_lcd_network_suspend.py` (all retain native loader gate) + `review_lut.py` | No | `native_loader_qemu_passed`, all 9 markers `true`, `lcd_service_arm_qemu_passed`, `lcd_process_lifecycle_passed`, `lcd_native_network_suspend_passed`, matching `install-review.json` hashes |
+| **3. Shared Double Backup** | `build_wifi.py` + `preflight.py preflight-second` | **Yes** | `review_backups.py` reports no unexplained differences (see [Wi-Fi Section 2](install-wifi.md#2-double-backup-session)) |
+| **4. Probe & RAM Preflight** | `probe_zv1_lut.py` + `install_zv1_lut_upstream.py --preflight-only` | **Yes** | `preflight_passed`, `native_preload_check_passed=true`, `terminal_disabled=true` |
+| **5. Persistent Install** | `install_zv1_lut_upstream.py --backup-evidence ...` | **Yes** | `installed_waiting_for_activation`, `persistent_install_completed=true` |
+| **6. Restore & Cold Start** | `restore_camera_drivers.ps1` + remove battery ~30s & boot | **Yes / Owner** | 7th "Custom" 3-page menu & custom icons, View 32 wireframe badges & 7 sliders, 4-brand 18-slot picker with `MENU` commit, and JPEG decode OK |
 
 ---
 
-## 1. 构建和离线门禁
+## 1. Build & Offline Gates
 
-先完成 [环境与固件准备](setup.md)。默认初始安装包为 **`original18`（原项目 18 款）**，并在启动库内置四大品牌 **26 款去重滤镜**（`索尼风格 8 款` / `富士胶片 12 款` / `理光 GR 2 款` / `适马色彩 4 款`）供机内从 `常用滤镜` 直入 18 槽位挑选混搭；你也可以在首次安装前通过 `--pack` 或 `--ids` 指定 1–18 款配方（见 [已适配 LUT 目录](../looks/README.md) 与 [菜单 UI 设计](menu-development.md)）：
+Complete [Environment & Firmware Setup](setup.md) first. The default initial pack is **`original18` (Original 18)**, while the boot library embeds **26 deduplicated looks** across 4 brands (`索尼风格 8 款` / `富士胶片 12 款` / `理光 GR 2 款` / `适马色彩 4 款`) for on-camera mixing via `常用滤镜` (Favorite Looks); you may also pick 1–18 recipes pre-install via `--pack` or `--ids` (see [Adapted LUT Catalog](../looks/README.md) and [Menu UI Design](menu-development.md)):
 
 ```powershell
 uv run python tools/build/pack_builtin.py
@@ -29,14 +31,14 @@ uv run python tools/build/pack_catalog.py --pack original18
 uv run python tools/build/build_all_lut.py
 ```
 
-链路依次校验内置三包与固件指纹、生成成像模块与只读入口探针、执行 ARM 成像测试、校色与只读 LCD 采样器测试、构建 ZV-1 第 7 标签三页菜单 / 自定义图标与 View 32、构建 freestanding 六文件包、执行 **46 个加载器场景**、21 项菜单 UI 与热切换事务测试。所有命令退出 `0` 才继续；不代表 MTF2 或真实 LCD 物理观感已验收。
+The pipeline verifies the 3 built-in packs and firmware fingerprints, builds the imaging module and read-only entry probe, runs ARM imaging tests, calibration and read-only LCD sampler tests, compiles the ZV-1 7th-tab 3-page menu / custom icons and View 32, builds the freestanding 6-file payload, and executes **46 loader scenarios** plus 21 menu UI and hot-swap transaction tests. Proceed only when every command exits `0` (does not imply MTF2 or real LCD physical appearance is verified).
 
-输出位于 `build_out/zv1-lut-upstream/prebuilt/`：
-- `zvc_fl4.ko`、`style_menu.bin`、`lut_view.bin`、`zve10_looks.bin`、`zvc_boot.elf`、`libzvc_preload.so`  
-  （`zve10_looks.bin` 是保留的上游文件协议名，内容和安装地址已适配 ZV-1，不应为了更名破坏协议。）
-- **编译可复现性说明**：参考工具链为 Ubuntu 24.04 的 `arm-none-eabi-gcc (15:13.2.rel1-2) 13.2.1 20231009`。现已固定预汇编 `zv1_menu_arena.o`，同一工具链下 `libzvc_preload.so` 与 `zvc_boot.elf` 均为确定性 SHA-256；若本机使用的 `arm-none-eabi-gcc` 版本不同（例如其他发行版/Windows 官方版），产物哈希可能合法存在差异，只要本机完整通过下方的原厂加载器 QEMU 与 `review_lut.py` 门禁即可。
+Outputs reside in `build_out/zv1-lut-upstream/prebuilt/`:
+- `zvc_fl4.ko`, `style_menu.bin`, `lut_view.bin`, `zve10_looks.bin`, `zvc_boot.elf`, `libzvc_preload.so`  
+  (`zve10_looks.bin` is a preserved upstream protocol filename; its contents and install addresses are adapted for ZV-1 and must not be renamed.)
+- **Build Reproducibility Note**: The reference toolchain is Ubuntu 24.04 `arm-none-eabi-gcc (15:13.2.rel1-2) 13.2.1 20231009`. Pre-assembled `zv1_menu_arena.o` is pinned so `libzvc_preload.so` and `zvc_boot.elf` have deterministic SHA-256 under that toolchain; another `arm-none-eabi-gcc` version (e.g., another distro or Windows official build) may legitimately yield different binary hashes as long as it passes the native-loader QEMU and `review_lut.py` gates below locally.
 
-用自行构建或自备的匹配 QEMU 执行原厂加载器测试（示例为 Linux/WSL；Windows 请传入 Windows 版 `.exe` 与 `--qemu-bin-dir`）：
+Run the native-loader QEMU tests using your matching QEMU (Linux/WSL example; on Windows pass a Windows `.exe` and `--qemu-bin-dir` if needed):
 
 ```sh
 uv run python tools/qemu/test_lcd_service_qemu.py \
@@ -51,100 +53,100 @@ uv run python tools/qemu/test_lcd_network_suspend.py \
 uv run python tools/build/review_lut.py
 ```
 
-**门禁要求**：`qemu_arm_mixed_catalog_passed`、`native_loader_qemu_passed`、九个标记（`ENV_OK`、`CHILD_OK`、`GLOBAL_OK`、`GLOBAL_CHILD_OK`、`DISABLE_OK`、`IM_FORK_OK`、`GUARD_OK`、`ROLLBACK_OK`、`CHECK_COMPLETE`）全部为 `true`、退出码 `0`，且生成匹配包哈希的 `install-review.json`。
+**Gate Requirements**: `qemu_arm_mixed_catalog_passed`, `native_loader_qemu_passed`, all nine markers (`ENV_OK`, `CHILD_OK`, `GLOBAL_OK`, `GLOBAL_CHILD_OK`, `DISABLE_OK`, `IM_FORK_OK`, `GUARD_OK`, `ROLLBACK_OK`, `CHECK_COMPLETE`) equal `true`, exit code `0`, and `install-review.json` matches the built payload hashes.
 
-校色服务包还必须通过 `lcd_process_lifecycle_passed` 和 `lcd_native_network_suspend_passed`（校色开/关各 20 轮），并匹配 boot/preload 与测试源码哈希；原厂网络卸载测试不等于完整实机电源循环。
+The calibration service bundle must also pass `lcd_process_lifecycle_passed` and `lcd_native_network_suspend_passed` (20 cycles each with calibration OFF and ON), with matching boot/preload and test-source hashes; factory network unmount tests do not equal a full physical hardware power cycle.
 
 > [!CAUTION]
-> 该记录仅是离线技术检查，不是替机主授权。修改包或更换配方后必须重新构建与测试，**禁止手改 JSON 为 passed**。
+> These records are offline technical checks only—not owner authorization. Rebuild and retest after any package or recipe change; **never manually edit JSON to passed**.
 
 ---
 
-## 2. 备份与真机预检
+## 2. Backup & On-Camera Preflight
 
-先检查[存储规格](install-wifi.md#storage)。`1888 / 2 / 2 MiB` 只允许共用只读双备份与离线复核，到此停止，不进入探针、RAM 预检、安装或升级。原规格 RAM 预检必须传入 `--live-snapshots`，正式安装必须传入对应的 `--backup-evidence`，两个阶段均重验同一机身的共用备份。
+Check [storage layout](install-wifi.md#storage) first. `1888 / 2 / 2 MiB` is restricted to shared read-only double backup and offline review—stop there and do not proceed to probe, RAM preflight, install, or upgrade. On `ORIGINAL`, RAM preflight requires `--live-snapshots` and persistent install requires the corresponding `--backup-evidence`, re-verifying the same body's shared backup at both stages.
 
-1. 先执行 `uv run python tools/build/build_wifi.py` 准备共用备份预检所需的候选元数据（这一步不安装 Wi-Fi）。
-2. 获得机主对 USB 服务操作、备份和 RAM 入口测试的授权后，按 [Wi-Fi 指南第 2 节](install-wifi.md#2-双备份会话) 做完整双备份（目录为 `build_out/wifi/preflight-second`）并关闭会话；这一步并不安装 Wi-Fi。该备份预检面向原厂 Wi-Fi 属性，已修改机身需先检查状态而非重置属性。所有备份只存本地。
-3. 运行只读探针（显式加载只读内核入口检查模块，并在完成后卸载）：
+1. Run `uv run python tools/build/build_wifi.py` to generate candidate metadata required by the shared backup preflight (this does not install Wi-Fi).
+2. After obtaining owner authorization for USB service access, backup, and RAM entry testing, capture a full double backup (`build_out/wifi/preflight-second`) and close the session per [Wi-Fi Guide Section 2](install-wifi.md#2-double-backup-session); this step does not install Wi-Fi. It expects stock Wi-Fi properties—inspect state on already-modified cameras rather than resetting properties. Keep all backups local only.
+3. Run the read-only probe (explicitly loads the read-only kernel entry check module and unloads it when done):
 
 ```powershell
 uv run python tools/flash/probe_zv1_lut.py --pmca-root tools/Sony-PMCA-RE --research-root . --gate-module build_out/zv1-lut/zv1_lut_probe.ko --output private/lut-probe-01
 ```
 
-原指令、LIRO（`adr=1666998272` 即 `0x635c6000`）和内核不匹配就停止。`/tmp_network` 必须是 `tmpfs`，**不能替换为 `/tmp`**。
+Stop if original instructions, LIRO (`adr=1666998272`, i.e., `0x635c6000`), or kernel checks mismatch. `/tmp_network` must be `tmpfs`—**never substitute `/tmp`**.
 
-4. 验证真实 BusyBox 对精确入口库的加载，并保存工作/设置/WBI 双备份（`--preflight-only` 会上传和运行 RAM 入口测试，但不安装启动项）：
+4. Verify stock BusyBox loading against the exact entry library and save setting/work/WBI double backups (`--preflight-only` uploads and runs the RAM entry check without installing startup entries):
 
 ```powershell
 uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root . --pmca-root tools/Sony-PMCA-RE --review build_out/zv1-lut-upstream/install-review.json --live-snapshots build_out/wifi/preflight-second --output private/lut-preflight-01 --preflight-only
 ```
 
-**门禁要求**：`preflight_passed`、`native_preload_check_passed=true`、`terminal_disabled=true`。传入完整双快照的差异说明会重新校验文件大小和哈希；其他分区双备份在本阶段生成。
+**Gate Requirements**: `preflight_passed`, `native_preload_check_passed=true`, `terminal_disabled=true`. Passing the full double-snapshot review re-verifies file sizes and hashes; remaining partition backups are captured during this step.
 
 ---
 
-## 3. 持久安装
+## 3. Persistent Installation
 
-机主授权写入范围：`/setting/zvc` 六文件、保留已有条目的 `/etc/ld.so.preload`；如有效 WBI 存在，还包括官方工具失效 WBI 前 512 字节并完整回读。使用之前成功的预检备份，不再重复获取大快照：
+Owner-authorized write scope: the six `/setting/zvc` files, `/etc/ld.so.preload` preserving existing entries, and—only if valid WBI is present and explicitly authorized—invalidating the first 512 bytes of WBI with the official tool and performing full readback. Reuse the successful preflight backup rather than re-capturing large snapshots:
 
 ```powershell
 uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root . --pmca-root tools/Sony-PMCA-RE --review build_out/zv1-lut-upstream/install-review.json --backup-evidence private/lut-preflight-01 --output private/lut-install-01
 ```
 
-**门禁要求**：`installed_waiting_for_activation`、`persistent_install_completed=true`、全局 BusyBox 启动检查成功、WBI 原已失效或前 512 字节变化完整核对、终端关闭成功。每次输出目录必须全新。超时或掉线后保留现场与报告，**先读回现状，不自动重发安装**。
+**Gate Requirements**: `installed_waiting_for_activation`, `persistent_install_completed=true`, global BusyBox launch check passed, WBI confirmed already invalid or first-512-byte change verified, and terminal closed cleanly. Always use a fresh output directory per run. On any timeout or disconnect, preserve evidence and reports and **read back state first—never auto-retry installation**.
 
 ---
 
-## 4. 冷启动与机主实机验收
+## 4. Cold Start & Owner On-Camera Verification
 
 > [!IMPORTANT]
-> `installed_waiting_for_activation` **不等于安装完成**。必须关闭服务、恢复驱动（`pwsh -File scripts/restore_camera_drivers.ps1` 并核对 `USBSTOR`），再由机主完成真实冷启动与功能确认。
+> `installed_waiting_for_activation` **does not mean installation is complete**. Close the service session, restore USB drivers (`pwsh -File scripts/restore_camera_drivers.ps1` and verify `USBSTOR`), and have the owner perform a physical cold start and functional confirmation.
 
-### 4.1 物理冷启动操作
+### 4.1 Physical Cold Start
 
-1. 断开 USB 线缆、相机电源开关拨至 OFF、等待存取灯彻底熄灭。
-2. **取下电池等待约 30 秒**，再装回电池并开机。
+1. Unplug the USB cable, switch the camera OFF, and wait until the access lamp turns off completely.
+2. **Remove the battery for ~30 seconds**, reinsert it, and power the camera on.
 
-### 4.2 实机功能核对清单
+### 4.2 On-Camera Verification Checklist
 
-- **第 7 标签三页原生菜单**：
-  - 确认原厂 `MENU` 顶栏出现第 7 个 **青色底条自定义图标**，支持左右切换三页且无 `< 返回` 行：`1/3 自定义 LUT`（`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`）、`2/3 屏幕色彩`（`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`）、`3/3 屏幕精调`（`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`）。
-  - 确认默认关闭时取景与拍摄颜色正常，顶部标题、底部三点（`■ □ □`）及关闭态引导（`先选滤镜` / `--`）正常。
-- **View 32 与屏幕校色**：
-  - 进入 View 32 确认左侧腰带 `[OFF]`、原生 `[Std.+]/[Port.+]/[Ntrl]` 与自定义 `[FL]/[FL2]` 等线框+星标徽标显示锐利；选定风格、调整底部 7 项参数并保存，退出后再次进入确认参数回显、第 1 页行 1–5 快捷跳转及切回关闭正常。
-  - 左右翻页进入 `2/3 屏幕色彩` / `3/3 屏幕精调`，检查 5 行双步进调参器（`±1 精细 / ±5 快速`）保存及按实体 `MENU` 取消并恢复光标正常（校色硬件范围另见 [三页菜单与屏幕色彩](screen-color.md)）。
-- **四大品牌 18 槽位管理与热更新**：
-  - 进入 `1/3 自定义 LUT → 常用滤镜` 直达 18 槽位分页列表，选任一槽位从 `索尼风格 / 富士胶片 / 理光 GR / 适马色彩` 替换或对调配方（或测试移除/恢复默认 18 款）。
-  - 按实体 **`MENU`** 逐级退回（`滤镜列表 → 选择品牌 → 常用滤镜 → 第 1 页`）并自动完成单事务热更新，核对未替换配方的调色保留且新包正常加载（单次开机热更新上限为 8 次，无改动退出不消耗额度）。
-- **拍照验证与记录归档**：
-  - 固定曝光与白平衡拍摄 JPEG 并检查文件解码正常（不要把 QEMU 截图当真机确认）。
-  - 把机主确认原文、实际测试范围和包 SHA-256 写入 `private/activation.json`；未收到确认前状态保持等待验收。
+- **7th Tab 3-Page Native Menu**:
+  - Confirm a 7th **teal-bar custom icon** appears in the stock `MENU` top bar with left/right 3-page navigation and zero `< Back` rows: `1/3 自定义 LUT` (`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`), `2/3 屏幕色彩` (`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`), `3/3 屏幕精调` (`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`).
+  - Confirm live-view and capture colors remain normal while disabled, and check centered titles, bottom dots (`■ □ □`), and off-state guidance (`先选滤镜` / `--`).
+- **View 32 & LCD Calibration**:
+  - Enter View 32 and verify sharp rendering of left-belt `[OFF]`, stock `[Std.+]/[Port.+]/[Ntrl]`, and custom `[FL]/[FL2]` wireframe+star badges; pick a style, adjust all 7 bottom parameters, save, exit, and re-enter to confirm readback, Page 1 row 1–5 shortcuts, and switching back to OFF.
+  - Page right to `2/3 屏幕色彩` / `3/3 屏幕精调` and verify the 5-row dual-step editor (`±1 fine / ±5 fast`) saving and hardware `MENU` cancel + cursor restoration (see [3-Page Menu & Screen Color](screen-color.md) for calibration scope).
+- **4-Brand 18-Slot Manager & Hot-Swap**:
+  - Enter `1/3 自定义 LUT → 常用滤镜` to open the paginated 18-slot list; pick any slot and swap/replace from `索尼风格 / 富士胶片 / 理光 GR / 适马色彩` (or test removing / restoring the default 18).
+  - Press hardware **`MENU`** step-by-step (`Look list → Brand picker → Favorite Looks → Page 1`) to auto-commit atomically; verify preserved grading on untouched slots and loading of the new pack (capped at 8 hot-updates per cold boot; exiting unchanged uses 0 quota).
+- **Still Capture & Record Keeping**:
+  - Shoot a JPEG with fixed exposure and white balance and confirm it decodes cleanly (do not treat QEMU screenshots as hardware confirmation).
+  - Record the owner's exact confirmation statement, tested scope, and package SHA-256 in `private/activation.json`; keep status as waiting for activation until received.
 
-> 视频及长期稳定性需另行测试；SD 导入弹窗与 MTF2 触控尚未适配，不宣称支持。
+> Video recording and long-term stability require separate testing; SD import popups and MTF2 touch are not ported and must not be claimed supported.
 
 ---
 
-## 5. 换配方、升级与停用
+## 5. Swapping Looks, Upgrading & Disabling
 
-### 5.1 机内配置与安装前选款
+### 5.1 In-Camera Mixing & Pre-Install Custom Selection
 
-- **机内配置常用槽位**：`1/3 自定义 LUT → 常用滤镜` 从四大品牌（26 款去重配方）挑选或移除/恢复默认；按实体 **`MENU`** 键自动单事务提交，不变项保留调色；无实质改动直接 `MENU` 退出不消耗热更新额度。提交完成后滤镜重置为关闭；单次冷启动最多 8 次 3D 网格缓存分配（见 [8 次上限原理](screen-color.md#四大品牌-26-款去重滤镜库与直入式-18-槽位管理)），关机重启即清零恢复。
-- **安装前自定义组合**：安装前可通过 `pack_catalog.py --ids ...` 任选目录中 1–18 款重新构建打包。
+- **In-camera favorite slots**: `1/3 自定义 LUT → 常用滤镜` swaps across 4 brands (26 deduplicated looks) or removes/restores defaults; pressing hardware **`MENU`** commits atomically while preserving tuning on unchanged slots; exiting unchanged consumes 0 quota. After commit, the active look resets to OFF; up to 8 3D grid-bank allocations are allowed per cold boot (see [8-update cap explanation](screen-color.md#2-26-look-4-brand-deduplicated-library--direct-18-slot-management)), reset on power-off reboot.
+- **Pre-install custom pack**: Select any 1–18 looks from the catalog via `pack_catalog.py --ids ...` before initial build/install.
 
-### 5.2 已装旧版 LUT 与本项目 5GHz 的整包升级
+### 5.2 Full Upgrade from Legacy LUT + Project 5GHz Wi-Fi
 
-此入口只接受 `tools/flash/zv1_upgrade.py` 固定的五个旧执行文件哈希，以及已知 5GHz 库和 `54 / 01 / 02 / 16` 属性组合；不把未知或混合状态视作可升级。Wi-Fi 只读核对，升级不修改 Wi-Fi 或有效 WBI。
+This path accepts only the five legacy executable hashes pinned in `tools/flash/zv1_upgrade.py` paired with the known 5GHz library and `54 / 01 / 02 / 16` properties; unknown or mixed states are rejected. Wi-Fi is verified read-only; upgrades never touch Wi-Fi or valid WBI.
 
-1. 完成只读安装清单采集，保存实际六文件、配置及 `preload`；用 `prepare_zv1_upgrade.py --inspection <result.json> --output <new-review.json>` 绑定旧版本与经过原厂加载器 QEMU 验证的新包。先运行 `tools/build/test_upgrade.py`，升级入口会校验测试报告与脚本哈希。
-2. 共用备份会话明确增加 `--installed-wifi-read-only`，例如 `preflight.py preflight-second --installed-wifi-read-only`。它仍只有 `inspect / snapshots / backup / close` 四种只读动作，默认首次安装门禁仍要求原厂 Wi-Fi。旧的失败目录先完整保留，再使用全新目录。
-3. 完成并关闭双备份会话，运行 `review_backups.py`。该检查逐份核对用户区、B0/B1/WBI 的长度与哈希；B0/B1/WBI 必须完全相同，用户区只允许既定 `.etools` 差异。重新核对旧执行文件、用户配置及已失效 WBI 后，才可执行 `disable_lut.py --write` 并保存回读收据。
-4. 恢复 USB 驱动，机主拔线、关机、取电池约 30 秒再开机。必须确认旧成像模块已退出；不能通过删除“已加载模块”检查在线覆盖旧运行态。
-5. 运行原只读 LUT 探针，再运行 `install_zv1_lut_upstream.py --preflight-only`，同时传入 `--upgrade-from <new-review.json> --disable-receipt <disable-output/result.json>`，其余固件、包审核、双备份参数与首次安装一致。预检拒绝仍在运行的成像模块、变化的旧文件、无归属停用标记或有效 WBI。
-6. 使用上述同一升级清单和停用收据，传入成功的 `--backup-evidence` 执行持久安装。事务保留已有 `zve10_looks.bin`、`zvc.cfg`、`lcd.cfg` 与 `preload`；旧执行文件在相机上有逐文件备份。失败回退时保持停用；结果未知时保留停用、维护锁和证据，不自动重试。仅在全部文件回读、用户文件保留及原厂 BusyBox 加载检查通过后，移除本次停用标记。
-7. 恢复驱动并再次取电池冷启动，按第 4 节完成机主验收。初始仍保留机主原有配方；新内置原项目 18 款可从机内“恢复默认 18 款”选择，升级事务本身不重置调色数据。
+1. Run read-only inspection to capture the live 6 files, configs, and `preload`; bind the old build to the native-loader-QEMU-verified new bundle using `prepare_zv1_upgrade.py --inspection <result.json> --output <new-review.json>`. Run `tools/build/test_upgrade.py` first—the upgrade path verifies its report and script hashes.
+2. Start the shared backup session explicitly with `--installed-wifi-read-only` (e.g. `preflight.py preflight-second --installed-wifi-read-only`). It still allows only `inspect / snapshots / backup / close`; default fresh-install gates continue to require stock Wi-Fi. Preserve any failed output directory and use a fresh one.
+3. Complete and close the double-backup session and run `review_backups.py`. It checks sizes and hashes across user areas and B0/B1/WBI (B0/B1/WBI must match byte-for-byte; user areas may differ only in `.etools`). Re-verify the old executables, user configs, and already-invalid WBI before running `disable_lut.py --write` and saving the readback receipt.
+4. Restore USB drivers, unplug, power off, remove the battery for ~30s, and reboot. Verify the old imaging module is no longer loaded; never overwrite a live runtime in place by bypassing the loaded-module check.
+5. Run the read-only LUT probe, then `install_zv1_lut_upstream.py --preflight-only` with `--upgrade-from <new-review.json> --disable-receipt <disable-output/result.json>` plus the usual firmware, review, and backup flags. Preflight rejects a still-active imaging module, altered old executables, an unowned disable marker, or valid WBI.
+6. Run persistent install with the same upgrade manifest, disable receipt, and verified `--backup-evidence`. The transaction preserves existing `zve10_looks.bin`, `zvc.cfg`, `lcd.cfg`, and `preload`, backs up old executables per-file on camera, keeps LUT disabled on rollback, and retains disabled state, maintenance lock, and evidence on unknown outcome without auto-retry. The disable marker is removed only after full readback, user-file preservation, and stock BusyBox preload checks succeed.
+7. Restore USB drivers, cold-start with battery removal again, and complete Section 4 owner verification. The owner's existing recipes stay intact initially; the new built-in Original 18 can be selected in-camera via "Restore Default 18" without losing grading unexpectedly during the upgrade transaction itself.
 
-### 5.3 受控更换数据配方与停用
+### 5.3 Controlled Data-Only Bundle Update & Disabling
 
-- **已安装机身受控更换数据配方**：保留 `tools/flash/update_zv1_lut_bundle.py` 用于带 `bundle-update-review.json`、颜色验收、ARM 数组验证和已安装五执行文件哈希的受控数据更新，契约见该脚本的 `validate_selection_review` / `validate_colour_acceptance`。**禁止直接覆盖相机数据文件**，也**不能把该数据更新工具当作菜单执行文件升级器**。
-- **停用**：日常关闭使用相机菜单“关闭”；需要禁止下一次启动加载时，见 [恢复指南](recovery.md#2-lut-停用)。
+- **Controlled data-only recipe swap on installed bodies**: Use `tools/flash/update_zv1_lut_bundle.py` with `bundle-update-review.json`, color acceptance, ARM array verification, and pinned 5-executable hashes per `validate_selection_review` / `validate_colour_acceptance`. **Never overwrite camera data files directly**, and **do not misuse this data updater as a menu executable upgrader**.
+- **Disabling**: For everyday shooting, select **"关闭" (OFF)** in the camera menu; to prevent loading on next cold boot, see [Recovery Guide](recovery.md#2-lut-disable).

@@ -1,74 +1,75 @@
+**English** | [简体中文](README.zh-CN.md)
+
 # ZV1-Custom
 
-面向第一代 **Sony ZV-1（固件 `2.01` / `29114_04.2021031701`）** 的自定义 LUT 滤镜、屏幕色彩校色与原生 5GHz Wi-Fi 解锁独立源码仓库。
+Standalone source repository for custom LUT profiles, LCD screen color calibration, and native 5GHz Wi-Fi menu unlock on the first-generation **Sony ZV-1 (firmware `2.01` / `29114_04.2021031701`)**.
 
-[快速开始](#快速开始) · [文档中心](docs/README.md) · [环境准备](docs/setup.md) · [LUT 安装](docs/install-lut.md) · [5GHz Wi-Fi](docs/install-wifi.md) · [AI 一键引导](docs/ai-install.md) · [故障恢复](docs/recovery.md) · [更新日志](CHANGELOG.md) · [记录归档](docs/records/README.md) · [致谢](#致谢) · [开源协议](#开源协议)
+[Quick Start](#quick-start) · [Documentation Hub](docs/README.md) · [Environment Setup](docs/setup.md) · [LUT Install](docs/install-lut.md) · [5GHz Wi-Fi](docs/install-wifi.md) · [AI One-Click Guide](docs/ai-install.md) · [Recovery](docs/recovery.md) · [Changelog](CHANGELOG.md) · [Records Archive](docs/records/README.md) · [Credits](#credits) · [License](#license)
 
 > [!IMPORTANT]
-> **适用范围与非适用机型**  
-> 仅适用于第一代 **Sony ZV-1（固件 `2.01` / `29114_04.2021031701`）**，不适用于 ZV-1 II、ZV-1F 或 ZV-E10，不包含 ASTRA 菜单移植，也无需刷入 ZV-E10 固件。5GHz Wi-Fi 解锁当前仅支持**中国大陆（`CN`）**使用配置且原厂属性为 `54 / 00 / 09 / 09` 的机身。
+> **Supported Scope & Non-Applicable Models**  
+> Applies only to the first-generation **Sony ZV-1 (firmware `2.01` / `29114_04.2021031701`)**. Does not apply to ZV-1 II, ZV-1F, or ZV-E10, does not include an ASTRA menu port, and does not require flashing ZV-E10 firmware. The 5GHz Wi-Fi unlock currently supports only **Mainland China (`CN`)** configurations whose factory properties are `54 / 00 / 09 / 09`.
 
 > [!CAUTION]
-> **风险提示与验证边界**  
-> - **存储规格**　1888 MiB 用户区、双 2 MiB 启动区的机身只开放[只读核验和双备份](docs/install-wifi.md#storage)。复核通过后也请停止。详见[离线验证记录](docs/records/2026-12-18-emmc.md)。
-> - **硬件与变砖风险**：向相机闪存写入文件或修改配置存在变砖风险；若操作中断导致 USB 完全不可访问，**本项目没有已验证的 ZV-1 硬件救砖实现**（详见 [恢复与故障处理](docs/recovery.md)）。
-> - **门禁前提**：确保供电稳定，先通过全部离线门禁并保存完整只读双备份；**任一版本、哈希、原字节或备份门禁不匹配时立即停止**。
-> - **演进与边界**：上次实机确认的修复（2026-12-05 网络休眠冲突修复，机主已确认问题修复）与历史失败档案均公开保留于 [更新日志](CHANGELOG.md)、[ZV-1 成功经验与边界](docs/experience.md) 及 [verification.json](docs/verification.json)。
+> **Risks & Verification Boundaries**  
+> - **Hardware & Brick Risk**: Writing files or modifying settings in camera flash carries brick risk. If an interrupted operation renders USB completely inaccessible, **this project has no verified hardware unbrick implementation for the ZV-1** (see [Recovery & Troubleshooting](docs/recovery.md)).
+> - **Gating Prerequisites**: Ensure stable power, pass all offline gates first, and keep a verified read-only double backup; **stop immediately on any mismatch in version, hash, original bytes, or backup verification**.
+> - **Evolution & Boundaries**: The latest production fix (2026-12-05 network suspend conflict fix, confirmed resolved by the owner) and historical failure records remain publicly documented in the [Changelog](CHANGELOG.md), [ZV-1 Experience & Boundaries](docs/experience.md), and [verification.json](docs/verification.json).
 
 ---
 
-## 核心功能一览
+## Feature Overview
 
-| 模块 | 功能与现状摘要 | 详细文档 |
+| Module | Summary & Current Status | Details |
 | --- | --- | --- |
-| **原生第 7 标签三页菜单与 View 32** | 顶栏追加青色底条自定义图标（`96×64`），支持左右翻页（`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`）、实体 `MENU` 键逐级返回、View 32 左侧线框徽标与 7 项参数实时微调 | [UI 设计与开发状态](docs/menu-development.md) |
-| **四大品牌 26 款内置滤镜库** | 默认装载 **原项目 18 款（`original18`）**，内置去重四大品牌共 26 款（索尼 8 / 富士 12 / 理光 GR 2 / 适马 4）；从 `常用滤镜` 直入 18 槽位混搭并在退出时按 `MENU` 单事务自动热提交 | [三页菜单与屏幕色彩](docs/screen-color.md) · [已适配 LUT 目录](looks/README.md) |
-| **屏幕校色（后台服务）** | 支持开关、6 组预设、对比原色与 8 项双步进精调（`±1 / ±5`），默认关闭；已完成离线 ARM/QEMU 门禁与本机修复确认，仪器级色准、外接输出隔离及 MTF2 触控尚未完成 | [三页菜单与屏幕色彩](docs/screen-color.md) · [更新日志](CHANGELOG.md) |
-| **原生 5GHz Wi-Fi 解锁（`CN`）** | 精确解锁 `CautionConfig.so`（`0xCAFB00`：`15→0B`）与三项属性（`54 / 01 / 02 / 16`），在原厂菜单启用 `2.4GHz / 5GHz` 频带切换 | [5GHz Wi-Fi 安装](docs/install-wifi.md) |
-| **多重离线门禁与 AI 一键引导** | 固件 SHA-256 锁、原厂加载器 QEMU 门禁、双快照校验（`preflight-second`）、Windows `USBSTOR` 自动恢复，内置 `AGENTS.md` 与 `ai-workflow.json` | [AI 一键安装剧本](docs/ai-install.md) · [AGENTS.md](AGENTS.md) |
+| **Native 7th Tab 3-Page Menu & View 32** | Appends a teal-bar custom icon (`96×64`) to the top bar, supporting left/right paging (`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`), hardware `MENU` step-back, custom View 32 left-belt wireframe badges, and 7 live parameters | [UI Design & Dev Status](docs/menu-development.md) |
+| **26 Built-in Deduplicated Looks (4 Brands)** | Ships **`original18` (Original 18)** by default, with 26 deduplicated looks across 4 brands built in (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4); pick into 18 slots from `常用滤镜` (Favorite Looks) and auto-commit atomically on `MENU` | [3-Page Menu & Screen Color](docs/screen-color.md) · [Adapted LUT Catalog](looks/README.md) |
+| **LCD Screen Calibration (Background Service)** | Supports on/off toggle, 6 presets, compare-original, and 8 dual-step fine-tuning controls (`±1 / ±5`), disabled by default; offline ARM/QEMU gates and on-camera fix confirmed, while instrumented color accuracy, external-output isolation, and MTF2 touch remain incomplete | [3-Page Menu & Screen Color](docs/screen-color.md) · [Changelog](CHANGELOG.md) |
+| **Native 5GHz Wi-Fi Unlock (`CN`)** | Unlocks `CautionConfig.so` (`0xCAFB00`: `15→0B`) and three properties (`54 / 01 / 02 / 16`) to enable `2.4GHz / 5GHz` band selection in the native menu | [5GHz Wi-Fi Install](docs/install-wifi.md) |
+| **Offline Gates & AI One-Click Guide** | Firmware SHA-256 lock, native Sony loader QEMU gate, double-snapshot check (`preflight-second`), Windows `USBSTOR` auto-restore, plus `AGENTS.md` and `ai-workflow.json` | [AI One-Click Playbook](docs/ai-install.md) · [AGENTS.md](AGENTS.md) |
 
 ---
 
-## 兼容性与前置条件
+## Compatibility & Prerequisites
 
-| 项目 | 要求与说明 |
+| Item | Requirement & Notes |
 | --- | --- |
-| **相机型号与固件** | 第一代 Sony ZV-1，`/version.txt` 必须为 `29114_04.2021031701`（`2.01`） |
-| **eMMC 用户区 / B0 / B1** | `1864 / 4 / 4 MiB` 可按原流程核验。`1888 / 2 / 2 MiB` 仅供[只读预检和双备份](docs/install-wifi.md#storage)，尚未真机验证，复核后停止。其他组合拒绝。 |
-| **Wi-Fi 支持地区** | 仅限中国大陆（`CN`），且原始属性为 `54 / 00 / 09 / 09` |
-| **主机环境** | **纯 Windows（免 WSL）**：PowerShell 7 + 原生 Arm GNU Toolchain（`arm-none-eabi-*`）+ MinGW `gcc`（仅 LUT 宿主机单测）+ Git + `uv` + Python 3.11+<br>**Windows + WSL**：PowerShell 7 + WSL Ubuntu（未装原生工具链时自动经 WSL 调用）<br>**Linux**：原生 GNU Arm 工具链 + `gcc` + Git + `uv` + Python 3.11+（直接使用 `libusb`） |
-| **磁盘空间** | 至少 **12 GiB** 可用空间（含源码构建与完整双备份约 4+ GiB 余量） |
-| **自备官方固件** | 合法持有的 ZV-1 2.01 官方固件 DAT（例如 `FirmwareData_ZV1V201.DAT`） |
-| **Windows USB 驱动工具** | **Windows 实机操作前必配**：免编译可到 [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) 下载官方签名版 `zadig-2.8.exe` 手动切换 `libusb-win32`（用完在设备管理器卸载恢复 `USBSTOR`）；如需自动化脚本，需从 `pbatard/libwdi` + 开源 `libusb-win32` 源码编译含 `libusb0` 资源的 `wdi-simple.exe` 放至 `tools/wdi/x64/wdi-simple.exe` 并在**管理员 PowerShell 7** 运行（Linux 无需） |
-| **原厂加载器 QEMU** | 安装 LUT 必须使用带 `cxd90045` 的匹配 QEMU：可从 GitHub Releases 下载预编译包（附 GPL-2.0 对应源码），或在纯 Windows 用 `tools/build/build_qemu_windows_msys2.ps1` / 在 Linux·WSL 用 `tools/build/build_qemu.sh` 构建（见 [QEMU 准备](docs/setup.md#4-原厂加载器-qemu仅安装-wi-fi-不需要)） |
+| **Camera & Firmware** | First-generation Sony ZV-1; `/version.txt` must equal `29114_04.2021031701` (`2.01`) |
+| **eMMC User / B0 / B1** | `1864 / 4 / 4 MiB` may proceed through standard checks. `1888 / 2 / 2 MiB` is restricted to [read-only inspection and double backup](docs/install-wifi.md#storage), not yet tested on hardware, and must stop after review. Other layouts are rejected. |
+| **Wi-Fi Supported Region** | Mainland China (`CN`) only, with factory properties `54 / 00 / 09 / 09` |
+| **Host Environment** | **Pure Windows (no WSL)**: PowerShell 7 + native Arm GNU Toolchain (`arm-none-eabi-*`) + MinGW `gcc` (LUT host unit tests only) + Git + `uv` + Python 3.11+<br>**Windows + WSL**: PowerShell 7 + WSL Ubuntu (automatically invoked via WSL when native toolchain is absent)<br>**Linux**: Native GNU Arm toolchain + `gcc` + Git + `uv` + Python 3.11+ (uses `libusb` directly) |
+| **Disk Space** | At least **12 GiB** free space (including source builds and double backups with 4+ GiB headroom) |
+| **Owner-Supplied Official Firmware** | Legally obtained ZV-1 2.01 official firmware DAT (e.g., `FirmwareData_ZV1V201.DAT`) |
+| **Windows USB Driver Tool** | **Required before Windows hardware operations**: for a build-free manual option, download the signed `zadig-2.8.exe` from [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) to switch `libusb-win32` (uninstall via Device Manager afterward to restore `USBSTOR`); for scripted switching, build `wdi-simple.exe` with `libusb0` resources from `pbatard/libwdi` + `libusb-win32` sources, place it at `tools/wdi/x64/wdi-simple.exe`, and run in an **elevated (Administrator) PowerShell 7** (not needed on Linux) |
+| **Native Loader QEMU** | Required for LUT installation (must include `cxd90045` support): download prebuilt binaries from GitHub Releases (with GPL-2.0 source tarball), or build via `tools/build/build_qemu_windows_msys2.ps1` on pure Windows / `tools/build/build_qemu.sh` on Linux/WSL (see [QEMU Setup](docs/setup.md#4-native-loader-qemu-not-needed-for-wi-fi-only)) |
 
 ---
 
-## 快速开始
+## Quick Start
 
-### 方式 A：交给 AI 一键引导安装（推荐）
+### Option A: AI-Guided One-Click Installation (Recommended)
 
-本仓库内置 [AGENTS.md](AGENTS.md)、[CLAUDE.md](CLAUDE.md)、[ai-workflow.json](docs/ai-workflow.json) 与 [一键安装技能](.agents/skills/zv1-oneclick-install/SKILL.md)，支持 **Claude Code、Codex、Antigravity、Cursor、GitHub Copilot**。
+This repository includes [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md), [ai-workflow.json](docs/ai-workflow.json), and the [one-click install skill](.agents/skills/zv1-oneclick-install/SKILL.md), compatible with **Claude Code, Codex, Antigravity, Cursor, and GitHub Copilot**.
 
-1. 准备好本地 ZV-1 2.01 官方固件 DAT；Windows 实机安装请提前将开源 `wdi-simple.exe` 放至 `tools/wdi/x64/wdi-simple.exe`。
-2. 在仓库根目录打开 AI 助手会话，填入你的真实参数后发送：
+1. Prepare your local ZV-1 2.01 official firmware DAT; for Windows hardware operations, place `wdi-simple.exe` at `tools/wdi/x64/wdi-simple.exe` (or prepare Zadig) in advance.
+2. Open an AI assistant session in the repository root, fill in your actual details, and send:
 
 ```text
-请读取 AGENTS.md、docs/ai-workflow.json、docs/setup.md、docs/recovery.md 和对应安装文档，按一键引导安装流程协助我的第一代 ZV-1 2.01 安装 [LUT / 5GHz Wi-Fi / 两者]。
-官方固件输入路径：[本地固件 DAT 路径]
-实际使用国家/地区：[例如 CN（中国大陆）]
-LUT 选择：[默认 original18（原项目18款） / sigma4 / fuji12 / 指定配方ID]
-Windows USB 驱动工具：[已放至 tools/wdi/x64/wdi-simple.exe / 尚未准备 / 使用 Linux]
-硬件操作授权范围：[先只做离线构建和验证 / 授权进行备份、RAM预检与持久安装]
-严格遵守版本、哈希、原字节、QEMU 门禁与驱动恢复规则，完成后交付 private/installation-summary.json，等我完成冷启动和真机验收后再报告成功。
+Please read AGENTS.md, docs/ai-workflow.json, docs/setup.md, docs/recovery.md, and the target installation docs, and follow the one-click guided installation workflow to install [LUT / 5GHz Wi-Fi / both] on my first-gen Sony ZV-1 2.01.
+Official firmware DAT path: [local firmware DAT path]
+Actual country/region of use: [e.g., CN (Mainland China)]
+LUT selection: [default original18 / sigma4 / fuji12 / specific recipe IDs]
+Windows USB driver tool: [placed at tools/wdi/x64/wdi-simple.exe / not yet prepared / using Linux]
+Hardware authorization scope: [offline build and verification only for now / authorized for backup, RAM preflight, and persistent install]
+Strictly enforce all version, hash, original-byte, QEMU gate, and USB driver restoration rules. Deliver private/installation-summary.json when done, and wait for my physical cold-start and on-camera verification before reporting success.
 ```
 
 > [!TIP]
-> 仅离线准备、单独装 LUT/Wi-Fi、更换配方或停用回退等 6 套现成提示词，请见 [AI 一键安装剧本与提示词库](docs/ai-install.md)。
+> For 6 ready-to-copy prompt templates (offline-only, LUT-only, Wi-Fi-only, recipe swap, disable/rollback), see the [AI One-Click Playbook & Prompt Library](docs/ai-install.md).
 
-### 方式 B：人类手动逐步执行
+### Option B: Manual Step-by-Step Execution
 
-1. **初始化工具链与依赖**：
+1. **Initialize toolchain & dependencies**:
 
 ```powershell
 uv sync --locked
@@ -76,105 +77,105 @@ uv run python tools/setup_sources.py
 uv run python tools/doctor.py
 ```
 
-2. **解包固件并配置 USB / QEMU**：按 [环境与固件准备](docs/setup.md) 解包 DAT、校验 SHA-256 指纹并配置 QEMU 与驱动。
-3. **执行目标安装**：
-   - 仅装 LUT：[已适配 LUT 目录](looks/README.md) → [自定义滤镜安装](docs/install-lut.md)
-   - 仅装 Wi-Fi：[5GHz Wi-Fi 安装](docs/install-wifi.md)
-   - **两者同装推荐顺序**：完成双离线门禁 → 原厂 Wi-Fi 状态下做一次共用双备份（`preflight-second`）→ 先装 LUT 并冷启动验收 → 再装 Wi-Fi 并冷启动验收。
-4. **异常先查再动**：任何超时或报错先查看 [恢复与故障处理](docs/recovery.md)，禁止自动重试。
+2. **Unpack firmware and configure USB / QEMU**: follow [Environment & Firmware Setup](docs/setup.md) to unpack the DAT, verify SHA-256 fingerprints, and set up QEMU and drivers.
+3. **Run target installation**:
+   - LUT only: [Adapted LUT Catalog](looks/README.md) → [Custom LUT Install](docs/install-lut.md)
+   - Wi-Fi only: [5GHz Wi-Fi Install](docs/install-wifi.md)
+   - **Recommended combined order (LUT + Wi-Fi)**: complete both offline gates → take one shared double backup (`preflight-second`) with stock Wi-Fi → install LUT and verify cold start #1 → install Wi-Fi and verify cold start #2.
+4. **Stop & inspect on any error**: on any timeout or error, consult [Recovery & Troubleshooting](docs/recovery.md) first; never auto-retry.
 
 ---
 
-## 一键安装安全流水线总览
+## One-Click Safe Pipeline Overview
 
 ```mermaid
 flowchart TD
-    S0["阶段 0：收集目标与授权（LUT / Wi-Fi / 两者、固件路径、使用地）"]
-    S1["阶段 1：100% 离线构建与门禁（固件指纹、LUT ARM+QEMU、Wi-Fi 助手测试）"]
-    S2["阶段 2：共用只读双备份 preflight-second（Windows 切换 0C1A/0336 驱动并核对差异）"]
-    S3A["阶段 3A：LUT 真机探针 + RAM 预检 -> 持久安装 -> 恢复驱动 -> 冷启动验收 #1"]
-    S3B["阶段 3B：Wi-Fi WBI 门禁 + 确认授权范围 -> 单字节/三属性写入 -> 恢复驱动 -> 冷启动验收 #2"]
-    S4["阶段 4：机主实测确认 + 输出 private/installation-summary.json"]
+    S0["Phase 0: Intake goals & authorization (LUT / Wi-Fi / both, firmware path, country)"]
+    S1["Phase 1: 100% offline build & gates (firmware hashes, LUT ARM+QEMU, Wi-Fi helper tests)"]
+    S2["Phase 2: Shared read-only double backup preflight-second (Windows 0C1A/0336 driver switch & diff review)"]
+    S3A["Phase 3A: LUT probe + RAM preflight -> persistent install -> restore driver -> cold start verify #1"]
+    S3B["Phase 3B: Wi-Fi WBI gate + confirm scope -> 1-byte/3-prop write -> restore driver -> cold start verify #2"]
+    S4["Phase 4: Owner physical confirmation + deliver private/installation-summary.json"]
 
     S0 --> S1
-    S1 -->|"未授权硬件操作则在此停止"| S2
-    S2 -->|"READ_ONLY · 1888 / 2 / 2 MiB"| STOP["关闭会话、恢复驱动、复核备份后停止"]
-    S2 -->|"ORIGINAL · LUT / 两者"| S3A
-    S3A -->|"若同时安装 Wi-Fi"| S3B
-    S2 -->|"ORIGINAL · 仅 Wi-Fi"| S3B
-    S3A -->|"若仅安装 LUT"| S4
+    S1 -->|"Stop here if hardware not authorized"| S2
+    S2 --> S3A
+    S3A -->|"If also installing Wi-Fi"| S3B
+    S2 -->|"If Wi-Fi only"| S3B
+    S3A -->|"If LUT only"| S4
     S3B --> S4
 ```
 
 ---
 
-## 仓库目录结构
+## Repository Structure
 
-| 目录 / 文件 | 用途说明 | 是否入 Git |
+| Path | Purpose | Tracked in Git |
 | --- | --- | :---: |
-| `README.md` / `CHANGELOG.md` | 项目首页与按时间倒序的演进/修复日志 | 是 |
-| `AGENTS.md` / `CLAUDE.md` | AI 代理权威执行规范与入口指引 | 是 |
-| `.agents/skills/zv1-oneclick-install/` | 通用 AI Agent 一键安装技能包（`SKILL.md`） | 是 |
-| `.github/copilot-instructions.md` | GitHub Copilot / VS Code 自动上下文规则 | 是 |
-| `docs/` | 安装、准备、恢复、UI 设计、AI 剧本与 `ai-workflow.json` | 是 |
-| `docs/records/` | 全部故障调查、历史失败包、性能基准与正式修复归档 | 是 |
-| `looks/` | 42 款去重 `.zvelook` 配方、`catalog.json` 与 `builtin/` 三组内置包 | 是 |
-| `src/menu/` & `src/enhancements/` | 第 7 标签三页菜单、自定义图标、校色后端与未接入的 MTF2 辅助逻辑 | 是 |
-| `tools/` & `scripts/` | 构建、QEMU 验证、真机安装、发布审计与 Windows USB 驱动脚本 | 是 |
-| `manifests/` & `vendor/` & `zvcolor/` | 固定元数据、上游 MIT/GPL 源码与 ZV-1 传输层 | 是 |
-| `licenses/` & `THIRD_PARTY_NOTICES.md` | 许可证与开源来源边界说明 | 是 |
-| `firmware/` `build_out/` `work/` `private/` `logs/` `.venv/` | 自备固件、编译产物、QEMU 构建、相机备份与私有日志 | **否（忽略）** |
+| `README.md` / `README.zh-CN.md` | Project home (English default & Simplified Chinese mirror) | Yes |
+| `CHANGELOG.md` / `CHANGELOG.zh-CN.md` | Reverse-chronological evolution & fix log (EN & ZH) | Yes |
+| `AGENTS.md` / `CLAUDE.md` | Authoritative AI agent execution specs & quick entrypoints | Yes |
+| `.agents/skills/zv1-oneclick-install/` | Portable AI Agent one-click install skill (`SKILL.md`) | Yes |
+| `.github/copilot-instructions.md` | GitHub Copilot / VS Code automatic context rules | Yes |
+| `docs/` & `docs/zh-CN/` | Setup, install, recovery, UI design, AI playbook (`EN` default & `zh-CN` mirror), plus `ai-workflow.json` | Yes |
+| `docs/records/` | Historical incident investigations, failed packages, benchmarks, and fix records (`README` bilingual; dated records in Chinese) | Yes |
+| `looks/` | 42 deduplicated `.zvelook` recipes, `catalog.json`, and 3 `builtin/` packs (`README` bilingual) | Yes |
+| `src/menu/` & `src/enhancements/` | 7th-tab 3-page menu, custom icons, LCD calibration backend, and unintegrated MTF2 helper | Yes |
+| `tools/` & `scripts/` | Build, QEMU verification, camera install, release audit, and Windows USB driver scripts | Yes |
+| `manifests/` & `vendor/` & `zvcolor/` | Pinned metadata, upstream MIT/GPL sources, and ZV-1 transport layer | Yes |
+| `licenses/` & `THIRD_PARTY_NOTICES.md` | License texts and open-source provenance boundaries | Yes |
+| `firmware/` `build_out/` `work/` `private/` `logs/` `.venv/` | User-supplied firmware, build outputs, QEMU builds, camera backups, and private logs | **No (ignored)** |
 
 > [!CAUTION]
-> **发布与备份边界**  
-> 仓库仅跟踪源码、补丁元数据、最终 `.zvelook` 配方、许可证和文档。官方固件、解包库、相机备份、序列号、无线凭证、照片、运行日志和编译产物**绝不入 Git**。发布源码包必须先通过 `uv run python tools/audit_release.py` 检查，并仅使用 `git archive` 打包。
+> **Release & Backup Boundaries**  
+> Only source code, patch metadata, final `.zvelook` recipes, licenses, and documentation are tracked in Git. Official firmware, unpacked libraries, camera backups, serial numbers, Wi-Fi credentials, photos, runtime logs, and compiled artifacts **must never be committed**. Source releases must pass `uv run python tools/audit_release.py` and be packaged strictly via `git archive`.
 
 ---
 
-## 完整文档索引
+## Complete Documentation Index
 
-### 安装与故障处理
-- [文档中心总导航](docs/README.md) — 全仓库文档分类索引
-- [环境与固件准备](docs/setup.md) — 主机依赖、固件解包与指纹、Windows USB 驱动（`0C1A`/`0336`）与 QEMU
-- [自定义滤镜（LUT）安装](docs/install-lut.md) — 离线门禁、探针、RAM 预检、持久安装、冷启动验收与整包升级
-- [5GHz Wi-Fi 安装](docs/install-wifi.md) — 双备份会话、WBI 门禁、授权写入、冷启动及真机频带验收与回退
-- [已适配 LUT 目录与内置包](looks/README.md) — 内置三组包（`original18` / `sigma4` / `fuji12`）、历史 18 款与局限配方表
-- [恢复与故障处理](docs/recovery.md) — 常见异常速查表、LUT 停用、启动项恢复与硬件不可达边界
+### Installation & Troubleshooting
+- [Documentation Hub](docs/README.md) — Categorized index of all repository docs
+- [Environment & Firmware Setup](docs/setup.md) — Host dependencies, firmware unpack & hashes, Windows USB drivers (`0C1A`/`0336`), and QEMU
+- [Custom LUT Installation](docs/install-lut.md) — Offline gates, probe, RAM preflight, persistent install, cold-start check, and full upgrade
+- [5GHz Wi-Fi Installation](docs/install-wifi.md) — Double-backup session, WBI gate, authorized write, cold start, radio check, and rollback
+- [Adapted LUT Catalog & Built-in Packs](looks/README.md) — 3 built-in packs (`original18` / `sigma4` / `fuji12`), historical 18, and limited recipes
+- [Recovery & Troubleshooting](docs/recovery.md) — Quick triage table, LUT disable (`zvc.disable`), startup recovery, and hardware unbrick limits
 
-### 功能设计与技术原理
-- [三页原生菜单与屏幕色彩](docs/screen-color.md) — 3 页功能架构、四大品牌 18 槽位管理与 8 次热更新上限、校色与采样
-- [LUT 菜单 UI 设计与开发状态](docs/menu-development.md) — 权威界面布局图、自定义图标与 View 32 徽标、二进制挂钩与模块状态
-- [原有适配方法与研究流程](docs/adaptation-method.md) — 成像钩子、菜单注入、高光审计与 Wi-Fi 反汇编推导记录
-- [来源、许可与发布边界](THIRD_PARTY_NOTICES.md) — 上游固定提交、MIT/GPL 许可与 Git 排除内容说明
+### Design & Technical Reference
+- [3-Page Native Menu & Screen Color](docs/screen-color.md) — 3-page architecture, 26-look 4-brand library, 8-update cap, LCD calibration, and read-only probing
+- [LUT Menu UI Design & Dev Status](docs/menu-development.md) — Authoritative UI layout diagrams, custom icons & View 32 badges, binary hooks, and module status
+- [Original Adaptation Method & Research Workflow](docs/adaptation-method.md) — Imaging hooks, menu mapping, highlight audit, and Wi-Fi disassembly derivation
+- [Provenance, Licenses & Release Boundaries](THIRD_PARTY_NOTICES.md) — Pinned upstream commits, MIT/GPL licenses, and Git exclusions
 
-### AI 自动化与记录归档
-- [AI 执行规范 (AGENTS.md)](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [Copilot 规则](.github/copilot-instructions.md) · [Agent Skill](.agents/skills/zv1-oneclick-install/SKILL.md)
-- [AI 一键安装剧本与提示词库](docs/ai-install.md) · [机器可读清单 (ai-workflow.json)](docs/ai-workflow.json)
-- [更新日志 (CHANGELOG.md)](CHANGELOG.md) · [记录归档索引](docs/records/README.md) · [ZV-1 成功经验与边界](docs/experience.md) · [离线验证报告 (verification.json)](docs/verification.json)
+### AI Automation & Records Archive
+- [AI Execution Spec (AGENTS.md)](AGENTS.md) · [CLAUDE.md](CLAUDE.md) · [Copilot Instructions](.github/copilot-instructions.md) · [Agent Skill](.agents/skills/zv1-oneclick-install/SKILL.md)
+- [AI One-Click Playbook & Prompts](docs/ai-install.md) · [Machine-Readable Workflow (ai-workflow.json)](docs/ai-workflow.json)
+- [Changelog (CHANGELOG.md)](CHANGELOG.md) · [Records Archive Index](docs/records/README.md) · [ZV-1 Experience & Boundaries](docs/experience.md) · [Offline Verification Report (verification.json)](docs/verification.json)
 
 ---
 
-## 致谢
+## Credits
 
-本项目的实现离不开以下开源项目与研究者打下的坚实基础：
+This project builds on the foundational work of the following open-source projects and researchers:
 
-| 参考 / 依赖仓库 | 在本项目中的作用 | 原项目许可 |
+| Reference / Dependency | Role in This Project | Upstream License |
 | --- | --- | :---: |
-| [`dino2048/ZV-E10-Custom-LUT`](https://github.com/dino2048/ZV-E10-Custom-LUT) | 核心自定义 LUT 配方协议（`ZVLOOK01`）、成像内核模块、原厂菜单/View 挂钩、`libzvc_preload.so` freestanding 启动链及内置基础配方来源 | MIT |
-| [`dino2048/ZV-E10-5GHz-WiFi-Unlock`](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock) | 原生 5GHz Wi-Fi 菜单解锁方案、ARM 单字节补丁与回退助手 | MIT |
-| [`dino2048/zv-e10-toolkit`](https://github.com/dino2048/zv-e10-toolkit) | Backup 属性读写接口与公共服务通道基础实现 | MIT |
-| [`nolan2628/ZVE10-Plugin`](https://github.com/nolan2628/ZVE10-Plugin) | 屏幕色彩校色算法核心、预设参数与生命周期设计参考，以及待移植的 MTF2 手势辅助逻辑 | GPL-3.0 |
-| [`ma1co/Sony-PMCA-RE`](https://github.com/ma1co/Sony-PMCA-RE) | Sony 相机 USB 服务通道与底层通信研究工具 | MIT |
-| [`ma1co/fwtool.py`](https://github.com/ma1co/fwtool.py) | Sony 官方固件更新包解包工具 | MIT |
-| [`ma1co/qemu`](https://github.com/ma1co/qemu) | Sony CXD90045 平台 QEMU 仿真支持，支撑原厂加载器与内核/用户态离线验证 | GPL-2.0 |
-| [`pbatard/libwdi`](https://github.com/pbatard/libwdi) | `wdi-simple.exe` 开源方案（用户自备外部主机工具），支撑 Windows 端 `libusb0` 服务驱动受控切换 | LGPL-3.0 |
+| [`dino2048/ZV-E10-Custom-LUT`](https://github.com/dino2048/ZV-E10-Custom-LUT) | Core custom LUT protocol (`ZVLOOK01`), imaging kernel module, stock menu/View hooks, freestanding `libzvc_preload.so` boot chain, and base built-in recipes | MIT |
+| [`dino2048/ZV-E10-5GHz-WiFi-Unlock`](https://github.com/dino2048/ZV-E10-5GHz-WiFi-Unlock) | Native 5GHz Wi-Fi menu unlock design, ARM 1-byte patch, and restore helper | MIT |
+| [`dino2048/zv-e10-toolkit`](https://github.com/dino2048/zv-e10-toolkit) | Backup property read/write interface and common service-channel primitives | MIT |
+| [`nolan2628/ZVE10-Plugin`](https://github.com/nolan2628/ZVE10-Plugin) | LCD screen color calibration core, preset parameters, lifecycle design, and unintegrated MTF2 touch helper | GPL-3.0 |
+| [`ma1co/Sony-PMCA-RE`](https://github.com/ma1co/Sony-PMCA-RE) | Sony camera USB service channel and low-level communication research tools | MIT |
+| [`ma1co/fwtool.py`](https://github.com/ma1co/fwtool.py) | Sony official firmware update package unpacker | MIT |
+| [`ma1co/qemu`](https://github.com/ma1co/qemu) | Sony CXD90045 QEMU emulation supporting native loader and kernel/userspace offline verification | GPL-2.0 |
+| [`pbatard/libwdi`](https://github.com/pbatard/libwdi) | Open-source `wdi-simple.exe` / `zadig` tooling (user-supplied external host tool) for controlled `libusb0` driver switching on Windows | LGPL-3.0 |
 
-完整的上游固定提交哈希、许可证文本与源码边界请参阅 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [LICENSE](LICENSE)。
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [LICENSE](LICENSE) for complete pinned upstream commit hashes, license texts, and source boundaries.
 
 ---
 
-## 开源协议
+## License
 
-本仓库整体采用 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 开源（与链接入最终插件二进制 `libzvc_preload.so` 和 `zvc_boot.elf` 的 GPL-3.0 组件保持一致）。
+This repository as a whole is licensed under the **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** (aligned with the GPL-3.0 components linked into the final plugin binaries `libzvc_preload.so` and `zvc_boot.elf`).
 
-所引用的 MIT（含原 `ZVE10-ASTRA-Port` 及 `dino2048`/`ma1co` 上游）与 GPL-2.0（`vendor/qemu`）代码各自保留原始版权与许可文件，完整归属说明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+Referenced MIT code (including `ZVE10-ASTRA-Port` and `dino2048`/`ma1co` upstream sources) and GPL-2.0 code (`vendor/qemu`) retain their respective original copyrights and license files; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full attribution.

@@ -70,37 +70,37 @@
   "intake_fields": [
     {
       "id": "requested_features",
-      "question": "安装目标（LUT / 5GHz Wi-Fi / 两者 / 仅离线准备 / 更换LUT / 停用或回退）",
+      "question": "Installation target (LUT / 5GHz Wi-Fi / both / offline prep only / swap LUT / disable or rollback)",
       "required_when": "always"
     },
     {
       "id": "firmware_input_path",
-      "question": "本地合法持有的 ZV-1 2.01 官方固件 DAT 文件路径",
+      "question": "Local path to legally obtained ZV-1 2.01 official firmware DAT file",
       "required_when": "firmware/zv1-2.01 missing"
     },
     {
       "id": "country_code",
-      "question": "相机实际使用国家/地区（当前仅支持 CN，不能用主机时区代替）",
+      "question": "Actual country/region of camera use (currently CN only; never infer from host timezone)",
       "required_when": "wifi selected"
     },
     {
       "id": "lut_selection",
-      "question": "LUT 配方选择（默认 original18 原项目 18 款，另有 sigma4 / fuji12 或指定 1..18 个 ID；若选 limited_not_default 需确认已知局限）",
+      "question": "LUT selection (default original18, plus sigma4 / fuji12 or 1..18 custom IDs; limited_not_default requires acknowledging known limitations)",
       "required_when": "lut selected"
     },
     {
       "id": "host_os_and_qemu",
-      "question": "主机系统环境（纯 Windows 免 WSL 原生工具链 / Windows+WSL / Linux）、wdi-simple.exe（Windows实机）与匹配 QEMU 路径（work/qemu-bin/qemu-system-arm.exe 或 work/qemu/build/...）",
+      "question": "Host OS environment (pure Windows native toolchain / Windows+WSL / Linux), wdi-simple.exe (Windows live hardware), and matching QEMU path (work/qemu-bin/qemu-system-arm.exe or work/qemu/build/...)",
       "required_when": "always"
     },
     {
       "id": "hardware_authorization",
-      "question": "明确的硬件操作授权范围（离线准备 vs 备份/RAM预检/持久写入/有效WBI写入）",
+      "question": "Explicit hardware authorization scope (offline prep vs backup/RAM preflight/persistent write/valid WBI write)",
       "required_when": "always"
     },
     {
       "id": "wifi_owner_statement",
-      "question": "机主对 Wi-Fi 写入范围（0xCAFB00 15->0B 与三项属性，不含 WBI）的真实授权原文",
+      "question": "Owner's verbatim statement authorizing the Wi-Fi write scope (0xCAFB00 15->0B and 3 properties, excluding WBI)",
       "required_when": "wifi hardware write authorized"
     }
   ],

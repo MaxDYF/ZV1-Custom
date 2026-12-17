@@ -1,31 +1,33 @@
-[← 文档中心](../README.md) · [更新日志](../../CHANGELOG.md) · [项目首页](../../README.md)
+**English** | [简体中文](README.zh-CN.md)
 
-# 记录归档与历史调查索引
+[← Documentation Hub](../README.md) · [Changelog](../../CHANGELOG.md) · [Project Home](../../README.md)
 
-本目录统一归档按日期记录的故障调查、历史失败包、性能基准与正式修复记录，并与汇总经验及机器可读验证数据建立索引。
+# Records Archive & Historical Investigation Index
+
+This directory archives dated incident investigations, historical failed packages, performance benchmarks, and production fix records, cross-referenced with summary experience notes and machine-readable verification data.
 
 > [!NOTE]
-> **归档原则**  
-> 所有历史故障复现、失效版本和已知局限边界均**永久保留原始事实**，不因后续修复通过而将历史失败记录改写为通过。
+> **Archival Policy & Language**  
+> All historical failure reproductions, retired builds, and known boundaries are **preserved verbatim**; later fixes never rewrite historical failure records into passes. Individual dated archive records (`2026-12-*.md`) below are preserved in their original **Chinese** (`zh-CN`).
 
 ---
 
-## 日期记录档案
+## Dated Archive Records
 
-| 日期 | 文档 | 当前状态 | 核心摘要 |
+| Date | Document | Current Status | Summary |
 | --- | --- | --- | --- |
-| 2026-12-18 | [eMMC 只读适配验证](2026-12-18-emmc.md) | **仅离线验证** | 两种规格全容量模拟，1888 / 2 / 2 MiB 仅允许只读核验与双备份 |
-| 2026-12-05 | [网络休眠冲突正式修复](2026-12-05-network-suspend-fix.md) | **现行修复 / 机主确认解决** | 将服务与菜单客户端互斥迁至抽象 `AF_UNIX/SOCK_DGRAM`，通过原厂卸载 40 轮 QEMU 回归、受控回读与驱动恢复，机主确认“问题修复了” |
-| 2026-12-04 | [原厂网络休眠与插件驻留锁冲突调查](2026-12-04-network-suspend-investigation.md) | 历史调查（已定位并由 12-05 修复） | 在 QEMU 中运行原厂 `libInfraNetInitializer.so` 卸载路径，复现 `/tmp_network/zvc-lcd.service.lock` 导致 50 次 `EBUSY`，并完成抽象 socket 原型验证 |
-| 2026-12-04 | [菜单与校色生命周期修复](2026-12-04-lifecycle-fix.md) | 历史修复包（**实机稳定性未通过**） | 收窄 MENU 拦截、加入信号退出/写入前恢复记录/`boot_id` 绑定与运行期保护；真机多次开关机仍复现迟滞，已停用并由 12-05 修复替代 |
-| 2026-12-04 | [完整重新初始化与自行重启调查](2026-12-04-incident.md) | 历史故障调查（已停用性能版） | 复现原性能版缺 SIGTERM 清理、跨重启基准重建 `-117` 与暂停检测盲区，同时说明 QEMU 看门狗/电源边界限制 |
-| 2026-12-04 | [菜单性能候选版基准记录](2026-12-04-menu-performance.md) | 历史优化基准（仅工作负载计数） | 消除菜单重复文件读取与 `mprotect`，记录 3 组 ARM 工作负载指令数降幅（不代表整机开机秒数） |
+| 2026-12-18 | [eMMC Read-Only Adaptation Verification](2026-12-18-emmc.md) *(zh-CN)* | **Offline verification only** | Full-capacity emulation of both layouts; `1888 / 2 / 2 MiB` restricted to read-only inspection and double backup |
+| 2026-12-05 | [Network Suspend Conflict Production Fix](2026-12-05-network-suspend-fix.md) *(zh-CN)* | **Current fix / Owner-confirmed resolved** | Moved service & menu mutexes to abstract `AF_UNIX/SOCK_DGRAM`; passed 40 QEMU factory unmount cycles, controlled readback, and driver restore; owner confirmed "问题修复了。" |
+| 2026-12-04 | [Factory Network Suspend & Lock Conflict Investigation](2026-12-04-network-suspend-investigation.md) *(zh-CN)* | Historical investigation (fixed in 12-05) | Executed Sony `libInfraNetInitializer.so` unmount path in QEMU, reproducing 50 `EBUSY` failures from `/tmp_network/zvc-lcd.service.lock` and validating the abstract socket prototype |
+| 2026-12-04 | [Menu & Calibration Lifecycle Fix](2026-12-04-lifecycle-fix.md) *(zh-CN)* | Historical fix build (**failed hardware stability**) | Narrowed MENU hook, added signal exit, pre-write recovery records, `boot_id` binding, and runtime guard; sluggishness recurred across power cycles on camera, retired and replaced by 12-05 |
+| 2026-12-04 | [Full Re-init & Reboot Incident Investigation](2026-12-04-incident.md) *(zh-CN)* | Historical incident (retired perf build) | Reproduced missing `SIGTERM` cleanup, cross-reboot baseline rebuild `-117`, and pause-detection blind spot in the old perf build, documenting QEMU watchdog/power boundaries |
+| 2026-12-04 | [Menu Performance Candidate Benchmarks](2026-12-04-menu-performance.md) *(zh-CN)* | Historical benchmark (workload counts only) | Eliminated repeated menu file reads and `mprotect` calls across 3 ARM workloads (not whole-camera boot seconds) |
 
 ---
 
-## 关联汇总与验证数据
+## Related Summaries & Verification Data
 
-| 文档 | 用途说明 |
+| Document | Purpose |
 | --- | --- |
-| [ZV-1 成功经验与已验证边界](../experience.md) | 2026-11-28/29 首次 LUT 与 5GHz Wi-Fi 验收、2026-12-05 修复摘要及跨模块硬件经验总表 |
-| [离线验证与实机反馈报告 (verification.json)](../verification.json) | 机器可读的离线门禁覆盖范围、SHA-256、测试计数、作用域限制与最新实机反馈 |
+| [ZV-1 Experience & Verified Boundaries](../experience.md) | 2026-11-28/29 first LUT & 5GHz Wi-Fi hardware checks, 2026-12-05 fix summary, and shared hardware lessons |
+| [Offline Verification & Hardware Feedback (verification.json)](../verification.json) | Machine-readable offline gate coverage, SHA-256 hashes, test counts, scope limits, and latest hardware feedback |

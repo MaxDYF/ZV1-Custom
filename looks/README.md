@@ -1,65 +1,67 @@
-# 已适配 LUT 目录与内置滤镜包
+**English** | [简体中文](README.zh-CN.md)
 
-本目录保留 **42 份历史适配 `.zvelook` 配方**及 **4 个名称/旧版本别名**，并在 `builtin/` 单独保存原项目 18 款及富士 12 款的固定上游版本。相同 ID 的不同参数版本不相互覆盖；[catalog.json](catalog.json) 保存历史适配理由，[内置包目录](builtin/catalog.json) 固定新菜单三组内置包的内容与哈希。
+# Adapted LUT Catalog & Built-in Packs
+
+This directory preserves **42 historically adapted `.zvelook` recipes** and **4 name/legacy-version aliases**, while `builtin/` stores pinned upstream versions of the Original 18 and Fuji 12 packs. Different parameter variants sharing an ID do not overwrite one another; [catalog.json](catalog.json) records historical adaptation rationales, and the [Built-in Catalog](builtin/catalog.json) pins the contents and hashes of the three built-in packs used by the new menu.
 
 > [!IMPORTANT]
-> **18 槽位限制与机内四大品牌直选**  
-> 相机原生自定义创意风格菜单一次**最多仅支持 18 个槽位**，不能把整个目录同时刷入。  
-> 默认安装包为 **`original18`（原项目 18 款）**，并在启动库内置四大品牌共 26 款完全去重独立配方（索尼风格 8 / 富士胶片 12 / 理光 GR 2 / 适马色彩 4），从 `1/3 自定义 LUT → 常用滤镜` 直入槽位挑选、按实体 `MENU` 键单事务自动提交；首次安装前也可用 `--ids` 任选 1–18 款自定义组合。
+> **18-Slot Limit & On-Camera 4-Brand Direct Picker**  
+> The camera's native Custom Creative Style menu supports **at most 18 slots** at once, so the entire catalog cannot be loaded simultaneously.  
+> The default install pack is **`original18` (Original 18)**, while the boot library embeds 26 completely deduplicated independent looks across 4 brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4) so you can swap slots in-camera via `1/3 自定义 LUT → 常用滤镜` (Favorite Looks) and auto-commit atomically with hardware `MENU`; before initial install you can also pick any 1–18 looks with `--ids`.
 
 ---
 
-## 选款与质量分级政策
+## Selection & Quality-Tier Policy
 
-- **内置三组包（`looks/builtin/`，默认 `original18`）**：新菜单开发版默认打包 `original18`，不包含适马或 HNCS。新内置包未经真机颜色实测，不继承历史配方的颜色验收结论。
-- **历史安装 18 款（`installed_bundle`）**：保留 2026-11-29 实机最后成功安装包记录（`previous_default_selection`），供对照参考。
-- **可选已审计/离线通过款（`audited` / `offline_passed`）**：包含原始 5 款与中性 RAW 重拟合通过的 `sigma-bf-rich`。
-- **历史局限款（`limited_not_default`）**：旧 HNCS 的其余品牌/富士风格仅有一份历史适配，因原目标含局部空间操作（如 CLAHE），固定点色 LUT 无法完整复现。遵照保留全部已适配 LUT 的要求收录，**不放入默认安装包，也不得宣称为质量通过**；必须了解其局限并显式传递 `--include-limited` 才会打包。
-- **跨数据集提示**：旧 BF PowderBlue/WarmGold/TealOrange 作为别名指向后续 FP2 版本；二者参考目标不同，表示项目实际采用的替代版本，**不是跨不同数据集比较 ΔE 后得到的严格全局最优**。HNCS Classic Chrome 与 Nostalgic Neg 参数相同，只保存一份。详细指标摘要见 [selection-evidence.json](selection-evidence.json)。
+- **Three Built-in Packs (`looks/builtin/`, default `original18`)**: The new menu build defaults to `original18` without Sigma or HNCS. These new built-in packs have not undergone on-camera color measurement and do not inherit color-acceptance conclusions from historical recipes.
+- **Historical Installed 18 (`installed_bundle`)**: Preserves the 2026-11-29 on-camera installed bundle record (`previous_default_selection`) for reference.
+- **Optional Audited / Offline-Passed (`audited` / `offline_passed`)**: Includes the 5 restored original looks and `sigma-bf-rich` passed via neutral-RAW refitting.
+- **Historically Limited (`limited_not_default`)**: Other brand/Fuji looks from the old HNCS set have only a single historical adaptation whose reference target used local spatial operators (such as CLAHE) that a fixed point-color LUT cannot reproduce. Retained per archival policy, **excluded from default packs, and must not be represented as quality-passed**; only packed when you understand the limitation and pass `--include-limited` explicitly.
+- **Cross-Dataset Note**: Legacy BF PowderBlue/WarmGold/TealOrange alias the newer FP2 versions; they used different reference targets and represent practical replacements rather than a strict global ΔE optimum across datasets. HNCS Classic Chrome and Nostalgic Neg share identical parameters and are stored once. Detailed metrics appear in [selection-evidence.json](selection-evidence.json).
 
 ---
 
-## 打包命令示例
+## Packing Examples
 
 ```powershell
-# 1. 默认内置包 original18（原项目 18 款，输出到 private/looks.bin）
+# 1. Default built-in pack original18 (writes private/looks.bin)
 uv run python tools/build/pack_catalog.py
 
-# 2. 改用另外两组内置固定包作为初始安装包
+# 2. Use either of the other two pinned built-in packs for initial install
 uv run python tools/build/pack_catalog.py --pack sigma4
 uv run python tools/build/pack_catalog.py --pack fuji12
 
-# 3. 验证三组内置包完整性与哈希
+# 3. Verify integrity and hashes of all three built-in packs
 uv run python tools/build/pack_builtin.py
 
-# 4. 自定义选择（严格 1..18 款，按需替换 ID）
+# 4. Custom selection (strictly 1..18 recipes; substitute IDs as needed)
 uv run python tools/build/pack_catalog.py --ids fuji-cc hncs-hasselblad sigma-fp2-forest-green
 
-# 5. 仅在阅读并知悉局限后，才显式选入 limited_not_default 历史配方
+# 5. Explicitly include a limited_not_default historical recipe only after reviewing its limitations
 uv run python tools/build/pack_catalog.py --ids hncs-leica --include-limited
 ```
 
-输出 `private/looks.bin` 后，继续按 [LUT 安装指南](../docs/install-lut.md) 构建与验证。`.zvelook` 是可编辑最终参数，不是商业参考照片/DCP/LUT 源素材；品牌名称仅用于描述风格来源，不代表官方算法或授权，来源边界见 [第三方说明](../THIRD_PARTY_NOTICES.md)。
+Once `private/looks.bin` is generated, continue with the [LUT Installation Guide](../docs/install-lut.md). `.zvelook` files are editable final parameters—not commercial reference photos, DCPs, or LUT source assets; brand names describe stylistic targets only and imply no official algorithm or endorsement (see [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)).
 
 ---
 
-## 1. 内置三组滤镜包（`looks/builtin/`，支持机内挑选与混搭）
+## 1. Three Built-in Packs (`looks/builtin/`, In-Camera Mixing Supported)
 
-相机菜单第 7 标签 `1/3 自定义 LUT → 常用滤镜` 将底层三组数据去重重组为四大品牌（索尼风格 8 款 / 富士胶片 12 款 / 理光 GR 2 款 / 适马色彩 4 款，共 26 款独立配方），支持逐槽位直接替换/移除/恢复默认，按实体 `MENU` 键自动单事务提交（详见 [三页菜单与四大品牌滤镜库](../docs/screen-color.md)）：
+In the 7th menu tab, `1/3 自定义 LUT → 常用滤镜` deduplicates and regroups the three underlying packs into four brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4, 26 unique looks total), allowing per-slot replacement, removal, or reset-to-default with single-transaction `MENU` commit (see [3-Page Menu & 4-Brand Library](../docs/screen-color.md)):
 
-| 包 ID | 菜单显示 | 数量 | 内含风格 | 打包参数 |
+| Pack ID | Menu Label | Count | Included Styles | Pack Flag |
 | --- | --- | :---: | --- | --- |
-| `original18`（默认） | `原项目 18 款` | 18 | `ST`、`PT`、`NT`、`FL`、`FL2`、`FL3`、`IN`、`SH`；`ClassicChrome`、`ClassicNeg`、`NostalgicNeg`、`Astia`、`Velvia`、`ProNegHi`、`ProNegStd`、`Provia`；`GR_Positive`、`GR_Negative` | `--pack original18` |
-| `sigma4` | `适马 4 款` | 4 | `Sigma PowderBlue`、`Sigma WarmGold`、`Sigma ForestGreen`、`Sigma Teal&Orange` | `--pack sigma4` |
-| `fuji12` | `富士 12 款` | 12 | `ClassicChrome`、`ClassicNeg`、`NostalgicNeg`、`Astia`、`Velvia`、`ProNegHi`、`ProNegStd`、`Provia`、`RealaAce`、`Eterna`、`BleachBypass`、`Acros` | `--pack fuji12` |
+| `original18` (default) | `原项目 18 款` | 18 | `ST`, `PT`, `NT`, `FL`, `FL2`, `FL3`, `IN`, `SH`; `ClassicChrome`, `ClassicNeg`, `NostalgicNeg`, `Astia`, `Velvia`, `ProNegHi`, `ProNegStd`, `Provia`; `GR_Positive`, `GR_Negative` | `--pack original18` |
+| `sigma4` | `适马 4 款` | 4 | `Sigma PowderBlue`, `Sigma WarmGold`, `Sigma ForestGreen`, `Sigma Teal&Orange` | `--pack sigma4` |
+| `fuji12` | `富士 12 款` | 12 | `ClassicChrome`, `ClassicNeg`, `NostalgicNeg`, `Astia`, `Velvia`, `ProNegHi`, `ProNegStd`, `Provia`, `RealaAce`, `Eterna`, `BleachBypass`, `Acros` | `--pack fuji12` |
 
 ---
 
-## 2. 历史安装的混合 18 款（`previous_default_selection`）
+## 2. Historical Installed Mixed 18 (`previous_default_selection`)
 
-下表保留 2026-11-29 实机安装包记录，不再是不带参数打包时的默认包。内置 `original18` 与 `fuji12` 参数来自 `builtin/` 无损上游包，不会用同名历史重拟合配方替代。
+The table below preserves the 2026-11-29 on-camera installed bundle record and is no longer the argument-free default. Built-in `original18` and `fuji12` parameters come from lossless `builtin/` upstream packs and are not replaced by same-named historical refits.
 
-| 槽位 | 配方 ID | 相机菜单显示名 | 状态 | 来源批次 |
+| Slot | Recipe ID | Camera Menu Name | Status | Source Batch |
 | :---: | --- | --- | --- | --- |
 | 01 | `sony-fl2` | `FL2` | `installed_bundle` | `installed-five-look-update-20261129` |
 | 02 | `sony-fl3` | `FL3` | `installed_bundle` | `installed-five-look-update-20261129` |
@@ -82,24 +84,24 @@ uv run python tools/build/pack_catalog.py --ids hncs-leica --include-limited
 
 ---
 
-## 3. 其他已审计 / 离线通过的可选配方（6 款）
+## 3. Other Audited / Offline-Passed Optional Recipes (6)
 
-| 配方 ID | 显示名 | 状态 | 来源 / 说明 |
+| Recipe ID | Display Name | Status | Source / Notes |
 | --- | --- | --- | --- |
-| `zv1m2-st` | `ST` | `audited` | `original-18`（高光回归审计恢复原始条目） |
-| `zv1m2-pt` | `PT` | `audited` | `original-18`（高光回归审计恢复原始条目） |
-| `zv1m2-nt` | `NT` | `audited` | `original-18`（高光回归审计恢复原始条目） |
-| `zv1m2-fl` | `FL` | `audited` | `original-18`（高光回归审计恢复原始条目） |
-| `zv1m2-in` | `IN` | `audited` | `original-18`（高光回归审计恢复原始条目） |
-| `sigma-bf-rich` | `Sigma Rich` | `offline_passed` | `redo-v2/rich`（中性 RAW 重拟合通过版本） |
+| `zv1m2-st` | `ST` | `audited` | `original-18` (original entry restored after highlight regression audit) |
+| `zv1m2-pt` | `PT` | `audited` | `original-18` (original entry restored after highlight regression audit) |
+| `zv1m2-nt` | `NT` | `audited` | `original-18` (original entry restored after highlight regression audit) |
+| `zv1m2-fl` | `FL` | `audited` | `original-18` (original entry restored after highlight regression audit) |
+| `zv1m2-in` | `IN` | `audited` | `original-18` (original entry restored after highlight regression audit) |
+| `sigma-bf-rich` | `Sigma Rich` | `offline_passed` | `redo-v2/rich` (passed neutral-RAW refit) |
 
 ---
 
-## 4. 已知局限的历史配方（18 款，`limited_not_default`）
+## 4. Historically Limited Recipes (18, `limited_not_default`)
 
-> 以下配方仅作历史适配存档，原目标含局部空间操作，固定 LUT 无法完整复现，**默认不打包**。仅当机主已知悉局限时才可通过 `--include-limited` 选用：
+> The following recipes are archived for historical reference only. Their targets used local spatial operations that a fixed LUT cannot reproduce, so they are **excluded by default** and require `--include-limited` after acknowledging their limitations:
 
-| 配方 ID | 显示名 | 配方 ID | 显示名 |
+| Recipe ID | Display Name | Recipe ID | Display Name |
 | --- | --- | --- | --- |
 | `hncs-canon` | `Hncs Canon` | `hncs-leica` | `Hncs Leica` |
 | `hncs-fuji-astia` | `Hncs Fuji Astia` | `hncs-nikon` | `Hncs Nikon` |
@@ -113,9 +115,9 @@ uv run python tools/build/pack_catalog.py --ids hncs-leica --include-limited
 
 ---
 
-## 5. 兼容别名（`aliases`，共 4 项）
+## 5. Compatibility Aliases (`aliases`, 4 Total)
 
-| 别名 ID | 实际指向配方 ID |
+| Alias ID | Target Recipe ID |
 | --- | --- |
 | `sigma-bf-powder-blue` | `sigma-fp2-powder-blue` |
 | `sigma-bf-warm-gold` | `sigma-fp2-warm-gold` |

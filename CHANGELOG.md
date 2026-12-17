@@ -1,52 +1,54 @@
-[← 项目首页](README.md) · [文档中心](docs/README.md) · [记录归档](docs/records/README.md)
+**English** | [简体中文](CHANGELOG.zh-CN.md)
 
-# 更新日志（Changelog）
+[← Project Home](README.md) · [Documentation Hub](docs/README.md) · [Records Archive](docs/records/README.md)
 
-本页按时间倒序记录 **ZV1-Custom（第一代 Sony ZV-1 · 固件 `2.01` / `29114_04.2021031701`）** 的主要功能演进、故障排查与实机验收里程碑。所有原始数据、哈希与验证边界以对应档案及 [verification.json](docs/verification.json) 为准。
+# Changelog
 
----
-
-## 2026-12-18 — 1888 MiB 用户区、双 2 MiB 启动区的只读适配
-
-- 针对 [Issue #5](https://github.com/MaxDYF/ZV1-Custom/issues/5)，新增 `READ_ONLY` 规格。支持检查分区起点、采集快照和双备份，完成复核后停止。新规格尚未真机验证，未开放安装。
-- 两种规格均按官方 2.01 分区表检查 16 个非空分区。复核时检查独立副本、WBI 对应区间和机身标识，拒绝短读、混合布局和其他机身的备份。
-- **升级提示**　旧版备份缺少新证据，请完整保留。使用新版安装器前，按[双备份指南](docs/install-wifi.md#storage)新建会话采集，勿修改历史记录。
-- [离线验证记录与实机反馈范围](docs/records/2026-12-18-emmc.md)
+This page records major feature evolutions, troubleshooting investigations, and hardware verification milestones for **ZV1-Custom (first-gen Sony ZV-1 · firmware `2.01` / `29114_04.2021031701`)** in reverse chronological order. All raw data, hashes, and verification boundaries are governed by the corresponding archive records and [verification.json](docs/verification.json).
 
 ---
 
-## 2026-12-05 — 网络休眠冲突正式修复
+## 2026-12-18 — Read-Only Adaptation for 1888 MiB User Area & Dual 2 MiB Boot Areas
 
-- **生产修复**：将校色后台服务与菜单客户端的单实例/事务互斥从 `/tmp_network` 文件锁迁移至抽象 `AF_UNIX/SOCK_DGRAM` 地址，不再占用原厂网络模块需要卸载的 `/tmp_network` tmpfs；目录重新挂载后由存活服务用自有原厂基准补建状态与恢复记录。
-- **离线验证**：`tools/qemu/test_lcd_network_suspend.py` 加载原厂 `libInfraNetInitializer.so` 卸载路径原始 ARM/Thumb 指令，通过校色开/关各 20 轮真实 Linux `umount` 回归，并与 199 键原厂 UI 回放、20 个 RAM 检查点共同通过 `review_lut.py` 审核。
-- **本机写入与反馈**：受控写入 boot（`b47dca39...`）与 preload（`cc8e1532...`），独立会话完成 SHA-256/内容回读、用户 LUT 与参数保留及 `USBSTOR` 驱动恢复；机主随后确认“问题修复了”（状态记录为 `owner_confirmed_issue_resolved`）。
-- **诚实边界**：本机确认不等于完整硬件电源仿真、精确开关机循环次数测量、仪器级 LCD 色准或长期稳定性保证；MTF2 触控仍未接入。
-- **详细档案**：[2026-12-05 网络休眠正式修复记录](docs/records/2026-12-05-network-suspend-fix.md) · [verification.json](docs/verification.json)
+- Added the `READ_ONLY` storage profile in response to [Issue #5](https://github.com/MaxDYF/ZV1-Custom/issues/5). Supports partition-start inspection, snapshots, and double backups, stopping after review. This new layout has not been verified on hardware and installation remains disabled.
+- Both profiles verify all 16 non-empty partitions against the official 2.01 partition table. Review checks independent copies, WBI-mapped regions, and camera identity, rejecting short reads, mixed layouts, and backups from other bodies.
+- **Upgrade Note**: Older backups lack the new geometry/identity evidence—preserve them intact. Before running the updated installer, start a new session per the [double-backup guide](docs/install-wifi.md#storage) without altering historical records.
+- [Offline Verification Record & Hardware Feedback Scope (in Chinese)](docs/records/2026-12-18-emmc.md)
 
 ---
 
-## 2026-12-04 — 网络休眠冲突定位、第一轮生命周期修复与菜单性能优化（历史归档）
+## 2026-12-05 — Official Network Suspend Conflict Fix
+
+- **Production Fix**: Migrated single-instance and transaction mutexes between the LCD calibration service and menu client from a `/tmp_network` file lock to an abstract `AF_UNIX/SOCK_DGRAM` socket, eliminating handles blocking Sony's `/tmp_network` tmpfs unmount; after remount, the surviving service reconstructs state and recovery records from its own stock baseline.
+- **Offline Verification**: `tools/qemu/test_lcd_network_suspend.py` loaded the original ARM/Thumb instructions of Sony's `libInfraNetInitializer.so` unmount path and passed 20 real Linux `umount` cycles each with calibration OFF and ON, together with 199-key native UI replay and 20 RAM checkpoints under `review_lut.py`.
+- **On-Camera Write & Feedback**: Controlled write of boot (`b47dca39...`) and preload (`cc8e1532...`), followed by an independent session verifying SHA-256/content readback, preservation of user LUTs/settings, and `USBSTOR` driver restoration; the owner subsequently confirmed "问题修复了。" (issue resolved; recorded as `owner_confirmed_issue_resolved`).
+- **Honest Boundaries**: Owner confirmation on this unit does not constitute full hardware power emulation, exact power-cycle counts, instrumented LCD color accuracy, or long-term stability guarantees; MTF2 touch remains unintegrated.
+- **Detailed Records**: [2026-12-05 Network Suspend Fix Record (in Chinese)](docs/records/2026-12-05-network-suspend-fix.md) · [verification.json](docs/verification.json)
+
+---
+
+## 2026-12-04 — Network Suspend Investigation, First-Round Lifecycle Fix & Menu Performance (Historical Archive)
 
 > [!NOTE]
-> 以下为 2026-12-05 正式修复前的定位、试验与历史失败包档案，原始失败边界完整保留。
+> The entries below archive pre-2026-12-05 investigations, experiments, and historical failed packages; original failure boundaries are preserved verbatim.
 
-- **网络休眠冲突调查**：在 QEMU 中复现原厂网络卸载因 `/tmp_network/zvc-lcd.service.lock` 句柄连续返回 50 次 `EBUSY` 的缺陷，并通过抽象 Unix socket 实验原型验证可行性。见 [网络休眠冲突调查](docs/records/2026-12-04-network-suspend-investigation.md)。
-- **第一轮生命周期修复（实机未通过）**：将 MENU 拦截收窄至 `viewUnified2.so + 0x2DBBD4`，引入 SIGHUP/SIGINT/SIGTERM 退出、写入前恢复记录、`boot_id` 绑定与 `runtime.guard`；但该版刷入真机后多次开关机仍复现迟滞（关闭校色后约第 5 次仍复现），已停用并由 2026-12-05 正式修复替代。见 [生命周期修复记录](docs/records/2026-12-04-lifecycle-fix.md)。
-- **原性能版故障调查**：针对原性能版在 QEMU 进程测试中复现缺失 SIGTERM 清理、跨异常重启基准重建 `-117` 及 `kill(pid, 0)` 对暂停进程盲区，同时明确 QEMU 看门狗观测配置边界。见 [2026-12-04 故障调查报告](docs/records/2026-12-04-incident.md)。
-- **菜单性能候选版优化基准**：消除菜单根节点、校色双页及徽标查找中的重复文件读取与 `mprotect` 调用（仅统计离线 ARM 工作负载指令数与系统调用次数，不代表整机开机耗时）。见 [菜单性能基准记录](docs/records/2026-12-04-menu-performance.md)。
-
----
-
-## 2026-11-29 — 原生 5GHz Wi-Fi（CN）与 18 款混合 LUT 实机验收
-
-- **5GHz Wi-Fi 解锁**：验证中国大陆（`CN`）配置下 `CautionConfig.so` 偏移 `0xCAFB00` (`15→0B`) 与三项属性（`01071C54=01` / `A5000B=02` / `A5000C=16`，保持机型属性 `0x01070316=54`），真机启用 `Type01 / count=5` 菜单，完成手机 5GHz 连接与照片传输（读数 `XR/76`、`161/80`；吞吐量与路由器关联未测）。
-- **混合 18 款 LUT 批次**：完成 `installed-five-look-update-20261129` 实机安装包记录（保留于 [已适配 LUT 目录](looks/README.md)）。
-- **详细档案**：[ZV-1 成功经验与已验证边界](docs/experience.md)
+- **Network Suspend Conflict Investigation**: Reproduced 50 consecutive `EBUSY` failures on Sony's network unmount path in QEMU caused by `/tmp_network/zvc-lcd.service.lock`, and prototyped the abstract Unix socket fix. See [Network Suspend Conflict Investigation (in Chinese)](docs/records/2026-12-04-network-suspend-investigation.md).
+- **First-Round Lifecycle Fix (Failed On-Camera Stability)**: Narrowed MENU interception to `viewUnified2.so + 0x2DBBD4`, added `SIGHUP`/`SIGINT`/`SIGTERM` cleanup, pre-write recovery records, `boot_id` binding, and `runtime.guard`; however, sluggishness still recurred after repeated power cycles on camera (around the 5th cycle with calibration off), so it was retired and superseded by the 2026-12-05 fix. See [Lifecycle Fix Record (in Chinese)](docs/records/2026-12-04-lifecycle-fix.md).
+- **Original Performance Build Incident**: Reproduced missing `SIGTERM` cleanup, cross-reboot baseline rebuild `-117`, and `kill(pid, 0)` blind spot on stopped processes in QEMU process tests, while documenting QEMU watchdog configuration boundaries. See [2026-12-04 Incident Report (in Chinese)](docs/records/2026-12-04-incident.md).
+- **Menu Performance Candidate Benchmarks**: Eliminated repeated file reads and `mprotect` calls across menu root, calibration pages, and badge lookups (measures offline ARM workload instruction and syscall counts only, not whole-camera boot time). See [Menu Performance Benchmark Record (in Chinese)](docs/records/2026-12-04-menu-performance.md).
 
 ---
 
-## 2026-11-28 — ZV-1 2.01 自定义 LUT 第 7 标签首次冷启动验收
+## 2026-11-29 — Native 5GHz Wi-Fi (`CN`) & 18-Look Mixed Bundle Hardware Verification
 
-- 确立 freestanding `libzvc_preload.so`（无 `libc`/`libdl` 依赖）→ 静态 `zvc_boot.elf` → 插件自有 12 KiB 菜单空间 → View 32 挂钩与 4 处成像偏移路线；否定早期引发 `PC=0` 的 `dlopen` 方案。
-- 完成真机 RAM 测试与首次冷启动验收：原生第 7 标签出现，View 32、切换滤镜与固定曝光/白平衡 JPEG 成像路径通过。
-- **详细档案**：[ZV-1 成功经验与已验证边界](docs/experience.md) · [原有适配方法](docs/adaptation-method.md)
+- **5GHz Wi-Fi Unlock**: Verified `CautionConfig.so` offset `0xCAFB00` (`15→0B`) and three properties (`01071C54=01` / `A5000B=02` / `A5000C=16`, keeping model property `0x01070316=54`) under Mainland China (`CN`) configuration, enabling `Type01 / count=5` menu, smartphone 5GHz association, and photo transfer (`XR/76`, `161/80`; throughput and external router association untested).
+- **Mixed 18-Look Batch**: Recorded `installed-five-look-update-20261129` on-camera bundle (preserved in the [Adapted LUT Catalog](looks/README.md)).
+- **Detailed Records**: [ZV-1 Experience & Verified Boundaries](docs/experience.md)
+
+---
+
+## 2026-11-28 — ZV-1 2.01 Custom LUT 7th Tab First Cold-Start Verification
+
+- Established the freestanding `libzvc_preload.so` (no `libc`/`libdl`) → static `zvc_boot.elf` → plugin-owned 12 KiB menu arena → View 32 hook and 4 imaging hook offsets architecture; rejected the earlier `dlopen` approach that caused `PC=0`.
+- Completed on-camera RAM test and first cold-start verification: native 7th tab appeared, and View 32, look switching, and fixed-exposure/WB JPEG imaging paths passed.
+- **Detailed Records**: [ZV-1 Experience & Verified Boundaries](docs/experience.md) · [Original Adaptation Method](docs/adaptation-method.md)

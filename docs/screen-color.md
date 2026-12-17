@@ -1,123 +1,125 @@
-[← 文档中心](README.md) · [UI 布局与开发状态](menu-development.md) · [记录归档](records/README.md) · [更新日志](../CHANGELOG.md)
+**English** | [简体中文](zh-CN/screen-color.md)
 
-# 三页原生功能菜单与 ZV-1 屏幕色彩
+[← Documentation Hub](README.md) · [UI Design & Dev Status](menu-development.md) · [Records Archive](records/README.md) · [Changelog](../CHANGELOG.md)
+
+# 3-Page Native Menu & ZV-1 Screen Color Calibration
 
 > [!NOTE]
-> **功能实现与验证边界**  
-> 屏幕校色已按 ZVE10-Plugin 生命周期接入六文件插件（开机后台加载、原厂基准备份、源模板同步、模式切换识别、对比原色与关闭恢复，默认关闭）。全部交互与图标已通过离线 ARM/QEMU 与 46 项加载器场景验证；2026-12-05 网络休眠正式修复版已受控写入本机并获机主确认“问题修复了”（详录见 [正式修复记录](records/2026-12-05-network-suspend-fix.md) 与 [历史调查归档](records/README.md)）。构建与离线仿真不等于仪器级实屏色彩验收。
+> **Implementation & Verification Boundaries**  
+> LCD screen calibration is integrated into the 6-file plugin following the `ZVE10-Plugin` lifecycle (background load at boot, factory baseline capture, source template sync, mode-switch tracking, compare-original, and restore on disable; disabled by default). All UI interactions and icons passed offline ARM/QEMU and 46 loader scenarios; the 2026-12-05 network suspend fix was written to hardware in a controlled session and confirmed resolved by the owner ("问题修复了。"; details in [Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md) and [Records Archive](records/README.md)). Offline builds and emulation do not replace instrumented LCD colorimetry.
 
 ---
 
-## 1. 菜单结构（原生第 7 标签三页导航 · 实体 MENU 键返回）
+## 1. Menu Structure (Native 7th Tab 3-Page Navigation · Hardware MENU Step-Back)
 
-插件通过原厂 `ViewSettingMenu` 安全追加第 7 个自定义标签，顶栏采用青色底条 RGB+S曲线自定义图标（`0x0205FF00..02`，`96×64` RGBA4444），支持 **左右方向键三页切换**、动态居中页标题（`menu + 0x5470`）、底部三点页码指示（`■ □ □`），全页面 **取消 `< 返回` 占位行**、保留完整 6 行实用菜单（ASCII 布局图与二进制挂钩详情见 [菜单 UI 设计与开发状态](menu-development.md)）。
+The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a teal-bar RGB+S-curve icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
 
-### 1.1 第 7 标签三页功能总览
+### 1.1 7th Tab 3-Page Overview
 
-| 页面 | 居中标题 | 6 行菜单项 | 功能说明 |
+| Page | Centered Title | 6 Menu Rows (On-Camera Labels) | Behavior |
 | --- | --- | --- | --- |
-| **第 1 页 (`■ □ □`)** | `自定义 LUT` | `自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜` | 前 5 项直达 View 32 对应槽位（高光/阴影、褪色、锐度同屏可调；关闭态显示 `先选滤镜` / `--`）；第 6 行直入 18 槽位管理 |
-| **第 2 页 (`□ ■ □`)** | `屏幕色彩` | `屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩` | 前三项开关/切换/对比后原位刷新；`色温`/`色调` 进入 `SYS_EDIT` 调节页；最后一项关闭并归零 |
-| **第 3 页 (`□ □ ■`)** | `屏幕精调` | `饱和度` / `对比度` / `伽马` / `红色增益` / `绿色增益` / `蓝色增益` | 6 项均进入 5 行 `SYS_EDIT` 双步进调节页（`-30..+30`） |
+| **Page 1 (`■ □ □`)** | `自定义 LUT` *(Custom LUT)* | `自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜` | Rows 1–5 jump straight into the corresponding View 32 controls (highlights/shadows, fade, sharpness also on-screen; off state shows `先选滤镜` / `--`); Row 6 opens 18-slot management |
+| **Page 2 (`□ ■ □`)** | `屏幕色彩` *(Screen Color)* | `屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩` | Rows 1–3 toggle/cycle/compare in place; `色温` / `色调` open `SYS_EDIT`; Row 6 disables and resets values |
+| **Page 3 (`□ □ ■`)** | `屏幕精调` *(Fine Tune)* | `饱和度` / `对比度` / `伽马` / `红色增益` / `绿色增益` / `蓝色增益` | All 6 rows open the 5-row `SYS_EDIT` dual-step editor (`-30..+30`) |
 
-- **双步进数值调节（`SYS_EDIT`）**：点击任意校色数值参数进入独立 5 行调节页：`保存并返回`、`增加 +1/+5`、`减少 -1/-5`、`调节步进`（一键在 `±1 精细` 与 `±5 快速` 间切换）、`恢复归零`。
-- **硬件 `MENU` 键逐级返回（挂钩 `view + 0x2DBBD4`）**：
-  - `滤镜列表` → `选择滤镜品牌` → `常用滤镜`（按 `MENU` 单事务自动提交更改并退回 `1/3 自定义 LUT`）；
-  - `SYS_EDIT` 调节页按 `MENU` → 放弃未保存改动并退回来源页（精确恢复进入前光标行）；
-  - 顶级菜单（Tabs 1–6 或 Tab 7 第 1–3 页）按 `MENU` → 保持原厂行为正常退出菜单。
-- **动态图标生成**：由 `libObj.so + 0x806548`（顶栏与静态图标）及 `PAS_MenuDataSelectBeltBase`（`view + 0x843DBC` / `0x8447AC`，View 32 左侧腰带徽标 `0x0205FF10..35`）动态生成，不占用索尼原厂 UXC 资源缓存；`ST`/`PT`/`NT` 保持原厂图标，其余 LUT 呈现 Sony 风格 `60×25` 线框+星标简码。原厂前 6 个标签、Wi-Fi 菜单与 LUT 配方逻辑完全不受影响。
+- **Dual-Step Numeric Editor (`SYS_EDIT`)**: Clicking any numeric calibration parameter opens a dedicated 5-row page: `保存并返回` (Save & Back), `增加 +1/+5`, `减少 -1/-5`, `调节步进` (toggles `±1 精细` / `±5 快速`), and `恢复归零` (Reset to 0).
+- **Hardware `MENU` Step-Back (Hooked at `view + 0x2DBBD4`)**:
+  - `Look List` → `Select Brand` → `Favorite Looks` (`常用滤镜`, where `MENU` commits all changes atomically and returns to `1/3 自定义 LUT`);
+  - `MENU` inside `SYS_EDIT` → discards unsaved edits and restores the exact prior cursor row on the source page;
+  - `MENU` on top-level pages (Tabs 1–6 or Tab 7 Pages 1–3) → preserves stock exit behavior.
+- **Dynamic Icon Generation**: Generated on the fly by `libObj.so + 0x806548` (top bar & static icons) and `PAS_MenuDataSelectBeltBase` (`view + 0x843DBC` / `0x8447AC`, View 32 left-belt badges `0x0205FF10..35`), consuming zero stock Sony UXC cache; `ST`/`PT`/`NT` keep stock icons while custom looks render Sony-style `60×25` wireframe+star badges. Stock Tabs 1–6, Wi-Fi menus, and LUT color math remain untouched.
 
 ---
 
-## 四大品牌 26 款去重滤镜库与直入式 18 槽位管理
+## 2. 26-Look 4-Brand Deduplicated Library & Direct 18-Slot Management
 
-内置滤镜库常驻插件数据区，覆盖三组固化的底层数据并在 UI 层面重组为 **四大独立品牌（共 26 款唯一配方，完全零重复）**：
+The built-in library resides in plugin data space, spanning three pinned underlying packs regrouped in the UI into **4 brands (26 unique looks, zero duplicates)**:
 
-| 品牌分组 | 数量 | 内含风格 |
+| Brand Group | Count | Included Styles |
 | --- | :---: | --- |
-| **索尼风格** | 8 款 | `ST`、`PT`、`NT`、`FL`、`FL2`、`FL3`、`IN`、`SH` |
-| **富士胶片** | 12 款 | `ClassicChrome`、`ClassicNeg`、`NostalgicNeg`、`Astia`、`Velvia`、`ProNegHi`、`ProNegStd`、`Provia`、`RealaAce`、`Eterna`、`BleachBypass`、`Acros` |
-| **理光 GR** | 2 款 | `GR Positive`、`GR Negative` |
-| **适马色彩** | 4 款 | `Sigma PowderBlue`、`Sigma WarmGold`、`Sigma ForestGreen`、`Sigma Teal&Orange` |
+| **索尼风格 (Sony Style)** | 8 | `ST`, `PT`, `NT`, `FL`, `FL2`, `FL3`, `IN`, `SH` |
+| **富士胶片 (Fujifilm)** | 12 | `ClassicChrome`, `ClassicNeg`, `NostalgicNeg`, `Astia`, `Velvia`, `ProNegHi`, `ProNegStd`, `Provia`, `RealaAce`, `Eterna`, `BleachBypass`, `Acros` |
+| **理光 GR (Ricoh GR)** | 2 | `GR Positive`, `GR Negative` |
+| **适马色彩 (Sigma Color)** | 4 | `Sigma PowderBlue`, `Sigma WarmGold`, `Sigma ForestGreen`, `Sigma Teal&Orange` |
 
-### 直入式槽位交互与单事务提交
+### Direct Slot Editing & Atomic Transaction Commit
 
-路径为 **`1/3 自定义 LUT → 常用滤镜`（每页 5 槽位 + `下一页`，最多 4 页）→ 点击槽位 → `选择滤镜品牌`（四大品牌 + `移除此槽位` + `恢复默认 18 款`）→ 点击滤镜即刻替换**：
+Navigation path: **`1/3 自定义 LUT → 常用滤镜` (5 slots/page + `下一页`, up to 4 pages) → select slot → `选择滤镜品牌` (4 brands + `移除此槽位` + `恢复默认 18 款`) → click look to replace immediately**:
 
-- 无多余的“草稿模式 / 手动点应用 / 手动点放弃”二级确认墙：在 `常用滤镜` 选款、移除（至少保留 1 款）或恢复默认 18 款仅更新内存工作槽位；选入已存在于其他槽位的配方时自动与目标槽位对调，绝不产生重复槽位。
-- 按实体 **`MENU` 键退出 `常用滤镜`** 时，系统自动合并当前全部调整并在 **单次热更新事务** 中写回 `/setting/zvc/zve10_looks.bin` 与 `/setting/zvc/zvc.cfg` 并同步内核 LUT 目录。
-- 未替换的已有配方保留其原调色参数（对比度/高光/阴影/褪色/饱和度/锐度/强度）；新增或替换的配方采用默认参数；提交完成后当前滤镜复位为 `关闭`，由机主按需在首页或 View 32 启用。
-- 提交前逐字节校验原包与配置，若发生并发外部篡改（`-116`）或触及缓存上限（`-28`），会停留在 `常用滤镜` 页展示错误标题，**再次按 `MENU` 键可安全放弃工作草稿回到首页**，绝不把机主锁死在菜单中。
-- 若进入 `常用滤镜` 后未做任何实质修改直接按 `MENU` 退出，则跳过写入且 **0 消耗硬件网格缓存额度**。
+- No extra "draft mode / manual Apply / manual Discard" confirmation wall: selecting a look, removing a slot (at least 1 must remain), or restoring the default 18 updates the in-memory working slots directly; picking a look already present in another slot swaps them cleanly so duplicates never occur.
+- Pressing hardware **`MENU` to leave `常用滤镜`** merges all changes into a **single atomic hot-update transaction**, writing `/setting/zvc/zve10_looks.bin` and `/setting/zvc/zvc.cfg` and syncing the kernel LUT catalog.
+- Unchanged existing slots keep their per-look grading parameters (contrast/highlights/shadows/fade/saturation/sharpness/intensity); newly added/replaced slots start at default tuning; after commit, the active look resets to `关闭` (OFF) until re-enabled.
+- Before committing, original bundle and config bytes are verified byte-for-byte. On external concurrent modification (`-116`) or cache exhaustion (`-28`), the UI remains on `常用滤镜` showing the error title, and **pressing `MENU` again safely discards the working draft and returns to Page 1** without locking the user in the menu.
+- Exiting `常用滤镜` via `MENU` with no net changes skips flash writes and consumes **0 hardware grid-bank quota**.
 
 > [!IMPORTANT]
-> **什么是“单次冷启动最多 8 次网格缓存分配上限”？**  
-> 在 ZV-1 成像内核中，每次通过“热更新”改动已加载的 18 个滤镜清单并提交后，需要从内核预先保留的 3D 网格缓存池里新申请一块缓存给新配方使用。为防止释放旧缓存时相机后台预览/拍照 ISP 线程仍在读取它导致死机或花屏，驱动在单次开机期间**只申请、不覆盖/释放正在使用的旧缓存槽**，该安全池容量为 **8 次**（`hot_grid_banks`，对应错误码 `-28`）。  
-> - **触发规则**：只有点击 `常用滤镜` 实际变更了槽位配方并按 `MENU` 成功提交时才计入 1 次（日常开关/切换 18 个已有滤镜、在 View 32 调参、无改动直接退出、或调整屏幕校色均 **完全不消耗** 这 8 次额度）；  
-> - **达到上限后**：继续尝试热更新时会提示 `需冷启动再切` 并安全保留当前滤镜可用；需要完成使插件重新加载的**完整冷启动**，计数器才会清零；普通热恢复不能等同于冷启动，必要时关机等灯灭后取电池约 30 秒。
+> **Why Is There an 8-Update Grid-Bank Cap per Cold Boot?**  
+> In the ZV-1 imaging kernel, each hot-update commit of the 18-look catalog allocates a fresh slot from the kernel's pre-reserved 3D grid cache pool. To prevent freeing or overwriting an old cache bank while background preview/capture ISP threads may still be reading it, the driver **allocates forward without freeing active slots** during a single boot, capped at **8 updates** (`hot_grid_banks`, error `-28`).  
+> - **What counts**: Only committing actual slot changes from `常用滤镜` via `MENU` consumes 1 slot (toggling/switching among the 18 loaded looks, tuning parameters in View 32, exiting unchanged, or adjusting LCD calibration consume **0** quota).  
+> - **Once exhausted**: Further hot-updates display `需冷启动再切` (Cold boot required) while keeping current looks safely usable; a **full cold boot** that reloads the plugin resets the counter (soft standby does not count—power off until the lamp goes out and remove the battery for ~30s if needed).
 
-**18 是当前原厂 View 32（关闭＋18 个配方）、插件结构和协议的上限，不是硬件最多能存放 18 个滤镜的证明。**
-
----
-
-## 3. 校色生命周期与显示后端
-
-原 freestanding preload 入口保持不变；现有 `zvc_boot.elf` 完成注入、恢复原厂 UI 后自动启动校色服务（无需进入菜单激活）。仍为六文件安装结构，没有新增动态加载器或额外可执行安装文件。启动服务独占原厂基准及 RAM 写入，菜单通过经过 CRC 校验的请求/应答与其通信。
-
-- **预设与配置**：预设复用参考项目参数（自定义、D65 标准、苹果风、冷白、高对比、低饱和；名称描述参数风格，不表示屏幕经仪器校准达到对应色域或白点）。持久偏好以带 CRC 的 `/setting/zvc/lcd.cfg` 独立保存，不改动 `zvc.cfg` 或 LUT 包。选择预设或保存参数会开启校色；“对比原色”只改变临时显示状态，保留用户参数。原 24 字节配置可继续读取；预设编号使用旧格式中必为零的高字节，CRC 继续覆盖整个记录。
-- **启动加载**：读取 `lcd.cfg`，先采集原厂基准；已启用的配置在 VPH 就绪后自动应用。默认关闭也会只读采集基准，避免以后把校色结果误认为原厂值。
-- **源模板同步**：执行原厂 ARM 拷贝调度器验证了五个面板分支、65 对候选模板。运行时按照原厂面板/变体选择当前分支，只采集有效单位矩阵和合法曲线；标准分支包含 16 对模板。模板载荷与五个输出槽位互不重叠，已有原厂副本独立保存。
-- **模式切换**：原厂将已处理模板复制到 LCD Slot0 时，服务识别模板身份，保留该模式的原始曲线，不重复叠加校色。正常状态只读验证，无变化不重复写入。
-- **原色对比**：临时恢复模板及当前 LCD 原值，参数与启用配置保留，再次点击恢复校色；切换对比不会反复写配置。
-- **关闭与退出**：关闭恢复所持有的原厂模板及当前原厂曲线。服务检测到相机主进程结束或插件停用标记后恢复 RAM 再退出，保留配置供下一次启动使用。
-- **错误处理**：拒绝未知固件、非法配置和未识别的外部 RAM 改动；RAM 写入回读失败会恢复事务前值，配置保存失败会恢复此前校色。无法验证回退时停止后续写入并要求冷启动。请求超时视为结果待确认，不自动重发。
-- **内存与传输隔离**：全部地址从固定 ZV-1 2.01 `av-cam.bin` 推导（无 ZV-E10 物理地址），仅向 LCD Slot0 提交 MatrixA 与三通道 33 点 LUT，不直接写 MMIO 或改 Backup 数据库；请求、状态与恢复记录仅位于经验证的 `/tmp_network` tmpfs，服务及客户端使用抽象 Unix socket 互斥，不长期占用挂载点。
-- **ABI 约束**：启动程序和菜单库采用 `VFPv3-D16 / softfp` 编译（ARM 客体测试曾暴露使用 D16–D31 寄存器的非法指令，已通过调整浮点目标修正）。
+**18 is the limit of stock View 32 (OFF + 18 looks), plugin layout, and protocol—not proof of a hardware cap of 18 total looks.**
 
 ---
 
-## 4. 验证入口
+## 3. Calibration Lifecycle & Display Backend
+
+The freestanding preload entrypoint is unchanged; `zvc_boot.elf` injects hooks, restores stock UI, and starts the calibration service automatically at boot (no menu visit required). The 6-file install layout is unchanged with no extra dynamic loader or binary. The boot service exclusively owns stock baseline capture and RAM writes; the menu communicates via CRC-checked requests/responses.
+
+- **Presets & Config**: Presets reuse reference parameters (Custom, D65 Standard, Apple Style, Cool White, High Contrast, Low Saturation; names describe parameter tuning, not instrumented calibration to those color spaces/white points). Preferences persist independently in CRC-protected `/setting/zvc/lcd.cfg` without touching `zvc.cfg` or the look bundle. Selecting a preset or saving sliders enables calibration; "Compare Original" alters temporary display state only while preserving user settings. Legacy 24-byte configs remain readable; preset IDs use a formerly zero-only upper byte while CRC covers the whole record.
+- **Boot Load**: Reads `lcd.cfg` and captures the stock baseline first; if enabled, applies calibration once VPH is ready. Even when disabled by default, the baseline is captured read-only so calibrated RAM is never mistaken for stock later.
+- **Source Template Sync**: Executing Sony's ARM copy dispatcher verified 5 panel branches and 65 candidate template pairs. At runtime the active branch is selected from the panel/variant selector, capturing only valid identity matrices and curves (16 pairs on the standard branch). Template payloads do not overlap the 5 output slots; existing stock copies are preserved separately.
+- **Mode Switching**: When Sony copies a processed template into LCD Slot0, the service recognizes the template identity and preserves that mode's stock curves without double-applying calibration. Steady state performs read-only verification without redundant writes.
+- **Compare Original**: Temporarily restores the template and current LCD stock values while retaining user parameters and enabled state; toggling again re-applies calibration without thrashing config writes.
+- **Disable & Exit**: Restores held stock templates and current stock curves. Upon detecting camera main-process exit or plugin disable marker, the service restores RAM before exiting while preserving `lcd.cfg` for next boot.
+- **Error Handling**: Rejects unknown firmware, invalid configs, and unrecognized external RAM changes; failed RAM readback restores pre-transaction values, and failed config save restores prior calibration. If rollback cannot be verified, writes halt and a cold start is required. Request timeouts leave state unconfirmed and never auto-retry.
+- **Memory & IPC Isolation**: All addresses are derived from pinned ZV-1 2.01 `av-cam.bin` (zero ZV-E10 physical addresses). Only MatrixA and 3-channel 33-point LUTs in LCD Slot0 are written; MMIO and Backup DBs are untouched. Request/state/recovery files live solely in verified `/tmp_network` tmpfs, and service/client mutexes use abstract Unix sockets so the mountpoint is never held open.
+- **ABI Constraint**: Boot binary and menu library compile with `VFPv3-D16 / softfp` (ARM guest tests previously caught illegal instructions using D16–D31, fixed by targeting D16).
+
+---
+
+## 4. Verification Entrypoints
 
 ```powershell
 uv run python tools/build/build_all_lut.py
-uv run python tools/qemu/test_lcd_service_qemu.py --qemu <匹配平台的qemu-system-arm> --kernel <ZV-1原厂vmlinux.bin>
-uv run python tools/qemu/test_lcd_process_lifecycle.py --qemu <匹配平台的qemu-system-arm> --kernel <ZV-1原厂vmlinux.bin>
-uv run python tools/qemu/test_lcd_network_suspend.py --qemu <匹配平台的qemu-system-arm> --kernel <ZV-1原厂vmlinux.bin>
+uv run python tools/qemu/test_lcd_service_qemu.py --qemu <platform-qemu-system-arm> --kernel <zv1-stock-vmlinux.bin>
+uv run python tools/qemu/test_lcd_process_lifecycle.py --qemu <platform-qemu-system-arm> --kernel <zv1-stock-vmlinux.bin>
+uv run python tools/qemu/test_lcd_network_suspend.py --qemu <platform-qemu-system-arm> --kernel <zv1-stock-vmlinux.bin>
 uv run python tools/build/review_lut.py
 ```
 
-Windows QEMU 需要时增加 `--qemu-bin-dir`。上述入口覆盖：
-- 46 项启动回滚场景与 21 项菜单逻辑用例（`test_zv1_lut_upstream.py`）；
-- Sony Linux QEMU 客体下的 ARM 热加载核心与八次缓存上限（`test_lut_library_qemu.py`）；
-- 启动自动应用、模板复制去重校色、对比原色、预设保存、配置/RAM 回退、输出隔离、超时核对与失败锁定；
-- 原厂 UI 仿真验证实际启动服务、文件通信、菜单操作及模拟 VPH RAM 校色/原色恢复。
+Add `--qemu-bin-dir` on Windows if using an unbundled `.exe`. These entrypoints cover:
+- 46 boot/rollback cases and 21 menu logic cases (`test_zv1_lut_upstream.py`);
+- ARM hot-swap core and 8-bank cap under Sony Linux QEMU (`test_lut_library_qemu.py`);
+- Boot auto-apply, template-copy deduplication, compare-original, preset save, config/RAM rollback, output isolation, timeout handling, and failure lockouts;
+- Native UI emulation testing live service startup, file IPC, menu actions, and simulated VPH RAM calibration/restore.
 
 > [!WARNING]
-> 真实 LCD 的通道顺序、白点、观感及外接输出隔离仍需实机验收；MTF2 属于独立功能，本次屏幕校色接入尚未完成 MTF2。
+> Physical LCD channel order, white point, subjective appearance, and external output isolation still require on-camera verification; MTF2 is a separate feature not yet integrated with LCD calibration.
 
 ---
 
-## 5. 跨模式校色的只读证据采集
+## 5. Read-Only Cross-Mode Evidence Capture
 
-`map_lcd_modes.py` 执行 ZV-1 原厂的 10 个 getter，定位全部 5 个矩阵/LUT 槽位，并执行 154 条模板拷贝路径到原厂 `memcpy` 入口，检查目标、来源和长度，另读取原厂面板/模板选择器的 RAM 来源。映射保存在忽略目录 `build_out/enhancements/lcd-modes.json`，只用于 LCD Slot0 的源模板；不将校色扩展到其他输出槽位。
+`map_lcd_modes.py` executes 10 Sony ZV-1 getters, locates all 5 matrix/LUT slots, exercises 154 template copy paths to Sony's `memcpy` entrypoint checking dst/src/length, and reads the RAM source of the panel/template selector. Mappings are saved in ignored `build_out/enhancements/lcd-modes.json` solely for LCD Slot0 source templates—calibration is never extended to other output slots.
 
-`lcd-probe.elf` 是独立的 freestanding ARM 只读程序（不属于自动安装的六文件包）。它只以 ARM `O_RDONLY | O_NOFOLLOW` 打开 `/dev/mem` 读取固定范围，前后检查原厂入口字节，两次完整快照逐字节一致才向 stdout 输出；不装内核模块、不设钩子、不写显示 RAM、MMIO 或持久配置。
+`lcd-probe.elf` is a standalone freestanding ARM read-only binary (not part of the auto-installed 6-file pack). It opens `/dev/mem` strictly with `O_RDONLY | O_NOFOLLOW` to read fixed ranges, verifies stock entry bytes before and after, and writes stdout only when two full snapshots match byte-for-byte; it loads no kernel module, installs no hooks, and writes no display RAM, MMIO, or persistent config.
 
-离线构建和测试后，以下命令**仅检查本机准备情况，不连接相机**：
+After offline build and tests, these commands **check local readiness only and do not touch the camera**:
 
 ```powershell
 uv run python tools/build/test_lcd_probe.py
 uv run python tools/flash/probe_lcd.py
 ```
 
-测试执行真实 ARM 产物，覆盖 9 个执行场景、4 种损坏输出拒绝及 8 个模拟传输场景（代码变化、权限失败、短读、读取中途数据变化、输出失败、错误版本、非 tmpfs 与传输超时）。
+Tests execute the real ARM binary across 9 execution cases, 4 corrupt-output rejections, and 8 simulated transport fault cases (code mismatch, permission error, short read, mid-read mutation, output failure, wrong version, non-tmpfs, and transfer timeout).
 
-只有机主明确授权只读 RAM 采样、Windows 驱动工具与管理员 PowerShell 7 均就绪、没有其他 USB 会话运行后，才执行：
+Run live capture only when the owner explicitly authorizes read-only RAM sampling, Windows driver tools and Administrator PowerShell 7 are ready, and no other USB session is running:
 
 ```powershell
-uv run python tools/flash/probe_lcd.py --capture --owner-statement "<机主本次授权原文>" --output private/lcd-photo-01
+uv run python tools/flash/probe_lcd.py --capture --owner-statement "<exact owner authorization>" --output private/lcd-photo-01
 ```
 
-采集时先在相机上关闭插件校色；分别在照片、视频、回放及需要核对的外接输出状态建立全新目录，并记录机主实际选择的模式。脚本校验固件、LIRO、可执行 tmpfs，上传并逐字节回读辅助程序，采集后解析精确长度与范围表。异常后不重试或继续传输，保留 tmpfs 路径供检查；终端关闭始终尝试，Windows 外层 `finally` 执行驱动恢复（仍需另核实 MSC 的 `USBSTOR / usbstor.inf`）。
+Turn off plugin calibration on-camera before capturing; use a fresh output directory per mode (photo, video, playback, and any external-output check) and record the owner-selected mode. The script validates firmware, LIRO, and executable tmpfs, uploads and byte-verifies the helper, and parses exact lengths and range tables. Stop without retrying on any error, preserve the tmpfs path for inspection, always attempt terminal close, and restore drivers in outer `finally` on Windows (still verify `USBSTOR / usbstor.inf` in MSC afterward).
 
-数据和终端日志仅保存到 `private/`。该采样结果用于后续适配，**不是写入授权、校色验收或 MTF2 验收**。
+All captured data and terminal logs stay in `private/`. Sampling data informs future adaptation only and **is not write authorization, calibration acceptance, or MTF2 acceptance**.
