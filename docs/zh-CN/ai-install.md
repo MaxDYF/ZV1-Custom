@@ -208,7 +208,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 **断言与冷启动 #1 验收**：
 - `private/lut-install-01/result.json` 必须为 `status == "installed_waiting_for_activation"`、`persistent_install_completed == true`、`terminal_disabled == true`。
 - 引导机主：拔掉 USB → 关机待存取灯灭 → **取电池约 30 秒** → 装回开机。
-- 机主实测确认：原厂第 7 个对齐原厂风格的自定义角色标签图标与 3 页（`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`）及默认关闭引导正常；View 32 定制线框徽标、选风味与 7 项调参、保存/退出/回显与快捷跳转正常；`2/3`/`3/3` 双步进校色、实体 `MENU` 逐级返回及 `常用滤镜` 四大品牌槽位更换提交正常；固定曝光与白平衡拍 JPEG 解码正常。把机主确认原文记录至 `private/activation.json`。
+- 机主实测确认：原厂第 7 个对齐原厂风格的自定义标签图标（默认 `Mutsumi`，支持实时切换 `Normal`）与 4 页（`1/4 自定义 LUT` / `2/4 屏幕色彩` / `3/4 屏幕精调` / `4/4 插件设置`）及默认关闭引导正常；View 32 定制线框徽标、选风味与 7 项调参、保存/退出/回显与快捷跳转正常；`2/4`/`3/4` 双步进校色、`4/4 插件设置 → 顶栏图标` 实时切换与重启保持、实体 `MENU` 逐级返回及 `常用滤镜` 四大品牌槽位更换提交正常；固定曝光与白平衡拍 JPEG 解码正常。把机主确认原文记录至 `private/activation.json`。
 
 ---
 

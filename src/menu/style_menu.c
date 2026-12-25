@@ -106,7 +106,7 @@ typedef struct {
     u32 prop_hist[32];      /* requests per property id (tab/row/options) */
     u32 text_n;             /* setTextDirect observation: pair count */
     u32 text_pairs[2];      /* One diagnostic pair; observation hook is not installed. */
-    u32 pad;
+    u32 tab_icon_bank;      /* 0 -> 0x0205FF00..02, 1 -> 0x0205FF04..06 (live icon repaint) */
     u32 last_menu;          /* menu object from the last openLevel2Popup call */
     /* PATCH_D diagnostics (append-only, keeps every earlier offset stable):
        0 option setItemSelected calls, 1..3 per-index histogram,
@@ -134,6 +134,7 @@ _Static_assert(offsetof(Ctx, row) + offsetof(Node, selected_idx) == ZVC_DA_ROW_S
 #ifdef ZV1_LUT_MENU
 #include "zv1_menu_ui.h"
 _Static_assert(offsetof(Ctx, tab) == ZV1_DA_TAB_OFFSET, "DA tab ABI");
+_Static_assert(offsetof(Ctx, tab_icon_bank) == ZV1_DA_ICON_BANK, "DA icon_bank ABI");
 _Static_assert(offsetof(Ctx, last_menu) == ZV1_DA_LAST_MENU, "DA last_menu ABI");
 _Static_assert(offsetof(Ctx, diag) + 5u * sizeof(u32) == ZV1_DA_MENU_GEN, "DA menu_gen ABI");
 #endif
@@ -234,10 +235,10 @@ __attribute__((used)) static int f_int_prop(Node *n, i32 prop, i32 *out) {
 #ifdef PATCH_C
         if (c && c->magic == MAGIC && n == &c->row) *out = 2;
 #ifdef ZVC_CATALOG_UI
-        if (c && c->magic == MAGIC && n == &c->sd_row) *out = 2;
 #ifdef ZV1_LUT_MENU
-        if (c && c->magic == MAGIC)
-            for (u32 i=0; i<5; i++) if (n == &c->quick[i]) *out = 2;
+        if (c && c->magic == MAGIC && n >= &c->quick[0] && n < &c->quick[5]) *out = 2;
+#else
+        if (c && c->magic == MAGIC && n == &c->sd_row) *out = 2;
 #endif
 #endif
 #endif
@@ -246,10 +247,11 @@ __attribute__((used)) static int f_int_prop(Node *n, i32 prop, i32 *out) {
     if (!c || c->magic != MAGIC) return 0;
     if (prop == 12 && (n == &c->row || is_option(c, n)
 #ifdef ZVC_CATALOG_UI
-        || n == &c->sd_row || n == &c->sd_option
 #ifdef ZV1_LUT_MENU
         || (n >= &c->quick[0] && n < &c->quick[5])
         || (n >= &c->quick_options[0] && n < &c->quick_options[5])
+#else
+        || n == &c->sd_row || n == &c->sd_option
 #endif
 #endif
     )) { *out = 0; return 1; }
@@ -275,15 +277,16 @@ __attribute__((used)) static int f_resid_prop(Node *n, i32 prop, u32 *out) {
 #endif
 #ifdef ZV1_LUT_MENU
         if (prop >= 29 && prop <= 31) {
-            *out = ZV1_ICON_TAB_NORM + (u32)(prop - 29);
+            *out = ZV1_ICON_TAB_NORM + ((c->tab_icon_bank & 1u) << 2) + (u32)(prop - 29);
             return 1;
         }
-#endif
+#else
         if ((prop == 29 || prop == 30 || prop == 31) && c->orig_tab5) {
             Node *t5 = (Node *)c->orig_tab5;
             int (*fn)(void *, i32, u32 *) = (int (*)(void *, i32, u32 *))t5->vtable[32];
             return fn(t5, prop, out);
         }
+#endif
         return 0;
     }
 #ifdef PATCH_A
@@ -311,8 +314,10 @@ __attribute__((used)) static int f_resid_prop(Node *n, i32 prop, u32 *out) {
         }
     }
 #endif
+#ifndef ZV1_LUT_MENU
     if (n == &c->sd_row && (prop == 0 || prop == 2)) { *out = STOCK_CUSTOM; return 1; }
     if (n == &c->sd_option && (prop == 0 || prop == 2)) { *out = ZVC_SD_VALUE_RESID; return 1; }
+#endif
 #endif
     if (n == &c->row && (prop == 0 || prop == 2)) { *out = STOCK_CUSTOM; return 1; }
     if (is_option(c, n) && (prop == 0 || prop == 2)) {

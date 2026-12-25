@@ -2,7 +2,7 @@
 
 [← Documentation Hub](README.md) · [UI Design & Dev Status](menu-development.md) · [Records Archive](records/README.md) · [Changelog](../CHANGELOG.md)
 
-# 3-Page Native Menu & ZV-1 Screen Color Calibration
+# 4-Page Native Menu & ZV-1 Screen Color Calibration
 
 > [!NOTE]
 > **Implementation & Verification Boundaries**  
@@ -10,23 +10,24 @@
 
 ---
 
-## 1. Menu Structure (Native 7th Tab 3-Page Navigation · Hardware MENU Step-Back)
+## 1. Menu Structure (Native 7th Tab 4-Page Navigation · Hardware MENU Step-Back)
 
-The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a Sony-aligned deep forest-slate folder-tab custom character icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
+The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a Sony-aligned folder-tab icon (`0x0205FF00..02` / alt bank `0x0205FF04..06`, `96×64` RGBA4444, live-switchable between default `Mutsumi` character and `Normal` tri-circle), **left/right D-pad paging across 4 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 4-dot page indicators (`■ □ □ □`), and **zero `< Back` filler rows** (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
 
-### 1.1 7th Tab 3-Page Overview
+### 1.1 7th Tab 4-Page Overview
 
-| Page | Centered Title | 6 Menu Rows (On-Camera Labels) | Behavior |
+| Page | Centered Title | Menu Rows (On-Camera Labels) | Behavior |
 | --- | --- | --- | --- |
-| **Page 1 (`■ □ □`)** | `自定义 LUT` *(Custom LUT)* | `自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜` | Rows 1–5 jump straight into the corresponding View 32 controls (highlights/shadows, fade, sharpness also on-screen; off state shows `先选滤镜` / `--`); Row 6 opens 18-slot management |
-| **Page 2 (`□ ■ □`)** | `屏幕色彩` *(Screen Color)* | `屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩` | Rows 1–3 toggle/cycle/compare in place; `色温` / `色调` open `SYS_EDIT`; Row 6 disables and resets values |
-| **Page 3 (`□ □ ■`)** | `屏幕精调` *(Fine Tune)* | `饱和度` / `对比度` / `伽马` / `红色增益` / `绿色增益` / `蓝色增益` | All 6 rows open the 5-row `SYS_EDIT` dual-step editor (`-30..+30`) |
+| **Page 1 (`■ □ □ □`)** | `自定义 LUT` *(Custom LUT)* | `自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜` | Rows 1–5 jump straight into the corresponding View 32 controls (highlights/shadows, fade, sharpness also on-screen; off state shows `先选滤镜` / `--`); Row 6 opens 18-slot management |
+| **Page 2 (`□ ■ □ □`)** | `屏幕色彩` *(Screen Color)* | `屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩` | Rows 1–3 toggle/cycle/compare in place; `色温` / `色调` open `SYS_EDIT`; Row 6 disables and resets values |
+| **Page 3 (`□ □ ■ □`)** | `屏幕精调` *(Fine Tune)* | `饱和度` / `对比度` / `伽马` / `红色增益` / `绿色增益` / `蓝色增益` | All 6 rows open the 5-row `SYS_EDIT` dual-step editor (`-30..+30`) |
+| **Page 4 (`□ □ □ ■`)** | `插件设置` *(Plugin Settings)* | `顶栏图标` (`Mutsumi` default / `Normal`) | Switches Tab 7 top-bar icon live without closing the menu; persisted with CRC32 in `/setting/zvc/icon.cfg` |
 
 - **Dual-Step Numeric Editor (`SYS_EDIT`)**: Clicking any numeric calibration parameter opens a dedicated 5-row page: `保存并返回` (Save & Back), `增加 +1/+5`, `减少 -1/-5`, `调节步进` (toggles `±1 精细` / `±5 快速`), and `恢复归零` (Reset to 0).
 - **Hardware `MENU` Step-Back (Hooked at `view + 0x2DBBD4`)**:
-  - `Look List` → `Select Brand` → `Favorite Looks` (`常用滤镜`, where `MENU` commits all changes atomically and returns to `1/3 自定义 LUT`);
+  - `Look List` → `Select Brand` → `Favorite Looks` (`常用滤镜`, where `MENU` commits all changes atomically and returns to `1/4 自定义 LUT`);
   - `MENU` inside `SYS_EDIT` → discards unsaved edits and restores the exact prior cursor row on the source page;
-  - `MENU` on top-level pages (Tabs 1–6 or Tab 7 Pages 1–3) → preserves stock exit behavior.
+  - `MENU` on top-level pages (Tabs 1–6 or Tab 7 Pages 1–4) → preserves stock exit behavior.
 - **Dynamic Icon Generation**: Generated on the fly by `libObj.so + 0x806548` (top bar & static icons) and `PAS_MenuDataSelectBeltBase` (`view + 0x843DBC` / `0x8447AC`, View 32 left-belt badges `0x0205FF10..35`), consuming zero stock Sony UXC cache; `ST`/`PT`/`NT` keep stock icons while custom looks render Sony-style `60×25` wireframe+star badges. Stock Tabs 1–6, Wi-Fi menus, and LUT color math remain untouched.
 
 ---
@@ -44,7 +45,7 @@ The built-in library resides in plugin data space, spanning three pinned underly
 
 ### Direct Slot Editing & Atomic Transaction Commit
 
-Navigation path: **`1/3 自定义 LUT → 常用滤镜` (5 slots/page + `下一页`, up to 4 pages) → select slot → `选择滤镜品牌` (4 brands + `移除此槽位` + `恢复默认 18 款`) → click look to replace immediately**:
+Navigation path: **`1/4 自定义 LUT → 常用滤镜` (5 slots/page + `下一页`, up to 4 pages) → select slot → `选择滤镜品牌` (4 brands + `移除此槽位` + `恢复默认 18 款`) → click look to replace immediately**:
 
 - No extra "draft mode / manual Apply / manual Discard" confirmation wall: selecting a look, removing a slot (at least 1 must remain), or restoring the default 18 updates the in-memory working slots directly; picking a look already present in another slot swaps them cleanly so duplicates never occur.
 - Pressing hardware **`MENU` to leave `常用滤镜`** merges all changes into a **single atomic hot-update transaction**, writing `/setting/zvc/zve10_looks.bin` and `/setting/zvc/zvc.cfg` and syncing the kernel LUT catalog.
@@ -89,7 +90,7 @@ uv run python tools/build/review_lut.py
 ```
 
 Add `--qemu-bin-dir` on Windows if using an unbundled `.exe`. These entrypoints cover:
-- 50 boot/rollback cases and 23 menu logic cases (`test_zv1_lut_upstream.py`);
+- 50 boot/rollback cases and 24 menu logic cases (`test_zv1_lut_upstream.py`);
 - ARM hot-swap core and 8-bank cap under Sony Linux QEMU (`test_lut_library_qemu.py`);
 - Boot auto-apply, template-copy deduplication, compare-original, preset save, config/RAM rollback, output isolation, timeout handling, and failure lockouts;
 - Native UI emulation testing live service startup, file IPC, menu actions, and simulated VPH RAM calibration/restore.

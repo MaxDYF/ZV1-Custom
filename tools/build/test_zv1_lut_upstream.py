@@ -149,11 +149,11 @@ def test_ui(m,Boot,out):
     # Wire root->selected_idx = 7 and root->vtable[10] = f_cur_child for active-tab checks.
     u.mem_write(root+0x18,struct.pack('<I',7))
     u.mem_write(vtable+40,struct.pack('<I',read_word(read_word(tab)+40)))
-    assert read_word(tab+8)==3 # Native 3-page Tab 7!
-    top_pages=[read_word(read_word(tab+4)+i*4) for i in range(3)]
+    assert read_word(tab+8)==4 # Native 4-page Tab 7!
+    top_pages=[read_word(read_word(tab+4)+i*4) for i in range(4)]
     page=top_pages[0]
-    assert all(read_word(p+8)==6 for p in top_pages)
-    # Verify custom Tab 7 icon resids (prop 29/30/31) and page 1..3 node layout.
+    assert all(read_word(p+8)==6 for p in top_pages[:3]) and read_word(top_pages[3]+8)==1
+    # Verify custom Tab 7 icon resids (prop 29/30/31) and page 1..4 node layout.
     tab_resid_fn=read_word(read_word(tab)+32*4)
     scratch_out=stack-0x200
     for prop,expected_res in ((29,0x0205FF00),(30,0x0205FF01),(31,0x0205FF02)):
@@ -164,9 +164,15 @@ def test_ui(m,Boot,out):
     lut_rows=[read_word(read_word(top_pages[0]+4)+i*4) for i in range(6)]
     p2_rows=[read_word(read_word(top_pages[1]+4)+i*4) for i in range(6)]
     p3_rows=[read_word(read_word(top_pages[2]+4)+i*4) for i in range(6)]
+    p4_rows=[read_word(read_word(top_pages[3]+4))]
     assert all(read_word(n+0x1c)==i+1 and read_word(n+0x20)==i+1 for i,n in enumerate(lut_rows))
     assert all(read_word(n+0x1c)==i+1 and read_word(n+0x20)==i+1 for i,n in enumerate(p2_rows))
     assert all(read_word(n+0x1c)==i+1 and read_word(n+0x20)==i+1 for i,n in enumerate(p3_rows))
+    assert read_word(p4_rows[0]+0x1c)==1 and read_word(p4_rows[0]+0x20)==1
+    p4_opt=read_word(read_word(p4_rows[0]+4))
+    p4_resid_fn=read_word(read_word(p4_opt)+32*4)
+    invoke(p4_resid_fn,p4_opt,0,scratch_out)
+    assert u.reg_read(UC_ARM_REG_R0)==1 and read_word(scratch_out)==0xf0010000+230
     # Verify Page 2 & Page 3 LCD labels, right values (non-blank), and dynamic page headings.
     p2_titles=('屏幕校色','校色预设','对比原色','色温','色调','恢复原屏色彩')
     p3_titles=('饱和度','对比度','伽马','红色增益','绿色增益','蓝色增益')
@@ -209,16 +215,16 @@ def test_ui(m,Boot,out):
     invoke('lv_settings_value',button,0xf0010000+221,obj+0x500001,button)
     assert (button+0x7c8,'增加 +5') in direct_texts[start:] and (button+0xb60,'+5') in direct_texts[start:]
     press_menu() # Hardware MENU cancels edits cleanly without touching lcd.cfg!
-    assert read_word(tab+8)==3 and read_word(tab+0x18)==2 and m.DATA+'lcd.cfg' not in boot.files
+    assert read_word(tab+8)==4 and read_word(tab+0x18)==2 and m.DATA+'lcd.cfg' not in boot.files
     assert read_word(button+0x1fc)==3 # Cursor preserved on 色温
     # Re-enter 色温, save +1 -> persists to lcd.cfg & returns to Page 2.
     nav_click(3,top_pages[1]);nav_click(1);nav_click(0)
-    assert read_word(tab+8)==3 and read_word(tab+0x18)==2
+    assert read_word(tab+8)==4 and read_word(tab+0x18)==2
     lcd_saved=boot.files[m.DATA+'lcd.cfg'];assert lcd_saved[12]==1 and lcd_saved[8]==1
     # Test Page 3 -> 饱和度 edit & save.
     nav_click(0,top_pages[2]);assert read_word(tab+8)==1 and read_word(page+8)==5
     nav_click(2);nav_click(0) # -1 -> Save
-    assert read_word(tab+8)==3 and read_word(tab+0x18)==3
+    assert read_word(tab+8)==4 and read_word(tab+0x18)==3
     lcd_saved=boot.files[m.DATA+'lcd.cfg'];assert lcd_saved[14]==0xff
     # Unavailable backend rejects and keeps prior cfg.
     lcd_fault[0]=-19;nav_click(0,top_pages[1]);assert boot.files[m.DATA+'lcd.cfg']==lcd_saved;lcd_fault[0]=0
@@ -280,9 +286,92 @@ def test_ui(m,Boot,out):
         hair_p=tab_px[16*96+45];face_p=tab_px[36*96+45]
         assert (hair_p&0xF)==0xF and ((hair_p>>8)&0xF)>((hair_p>>12)&0xF)>=7
         assert (face_p&0xF)==0xF and ((face_p>>12)&0xF)>=((face_p>>8)&0xF)>=((face_p>>4)&0xF)>=11
+    bank0_ptrs=[ptr for _,ptr,_ in bound_icons[:3]]
     for ic_id,(_,rec_ptr,_) in zip(ic_ids[3:],bound_icons[3:]):
         hdr=struct.unpack('<4I',u.mem_read(rec_ptr,16))
         assert hdr[0]==((4<<26)|(ic_id&0x03FFFFFF)) and hdr[1]==0x80000000 and hdr[2]==((40<<16)|64) and hdr[3]==64*40*2
+    # Page 4 (4/4 插件设置): default Mutsumi -> live toggle to Normal (Bank 1 + icon.cfg) -> toggle back -> write error -> fresh boot reload & corrupt CRC fallback.
+    def paint_p4():
+        btn=stack-0x5900;start=len(direct_texts)
+        invoke('lv_settings_value',btn,0xf0010000+230,obj+0x500001,button)
+        batch=direct_texts[start:]
+        assert (btn+0x7c8,'顶栏图标') in batch and (button+0x5470,'插件设置') in batch,batch
+        return next(v for a,v in batch if a==btn+0xb60)
+    def assert_tab_bank(base_res):
+        for prop,exp in ((29,base_res),(30,base_res+1),(31,base_res+2)):
+            invoke(tab_resid_fn,tab,prop,scratch_out)
+            assert u.reg_read(UC_ARM_REG_R0)==1 and read_word(scratch_out)==exp,(prop,hex(read_word(scratch_out)))
+    assert paint_p4()=='Mutsumi'
+    assert_tab_bank(0x0205FF00)
+    nav_click(0,top_pages[3])
+    assert read_word(tab+8)==4 and read_word(tab+0x18)==4 and read_word(button+0x1fc)==0
+    assert paint_p4()=='Normal'
+    assert_tab_bank(0x0205FF04)
+    icon_cfg=boot.files[m.DATA+'icon.cfg']
+    assert len(icon_cfg)==16 and struct.unpack('<3I',icon_cfg[:12])==(0x314E4349,1,1) and struct.unpack_from('<I',icon_cfg,12)[0]==zlib.crc32(icon_cfg[:12])
+    bound_icons.clear()
+    for ic_id in (0x0205FF04,0x0205FF05,0x0205FF06):
+        invoke('lv_tramp_img_lookup',rec_out,0,ic_id)
+        assert u.reg_read(UC_ARM_REG_R0)==rec_out
+    assert len(bound_icons)==3 and all(arena==0 for _,_,arena in bound_icons)
+    assert [ptr for _,ptr,_ in bound_icons]!=bank0_ptrs
+    for ic_id,(_,rec_ptr,_) in zip((0x0205FF04,0x0205FF05,0x0205FF06),bound_icons):
+        hdr=struct.unpack('<4I',u.mem_read(rec_ptr,16))
+        assert hdr[0]==((4<<26)|(ic_id&0x03FFFFFF)) and hdr[1]==0x80000000 and hdr[2]==((64<<16)|96) and hdr[3]==96*64*2
+        tab_px=struct.unpack('<6144H',u.mem_read(rec_ptr+16,96*64*2))
+        assert all(tab_px[y*96+x]==0 for y in range(6) for x in range(96)),hex(ic_id)
+        assert all(tab_px[y*96+x]==0 for y in range(64) for x in (0,1,89,90,91,92,93,94,95)),hex(ic_id)
+        if ic_id==0x0205FF04:
+            assert all(tab_px[y*96+x]==0 for y in range(64) for x in (2,88))
+            assert tab_px[6*96+45]==0 and tab_px[60*96+45]!=0
+        else:
+            b_exp=0x999F if ic_id==0x0205FF05 else 0xCCCF
+            assert tab_px[6*96+45]==b_exp and tab_px[20*96+2]==b_exp and tab_px[20*96+88]==b_exp
+            assert tab_px[62*96+8]==0x000F
+        # Monochrome tri-circle emblem: bright neutral stroke at top ring (45, 16) and hollow ring center at (45, 26).
+        ring_p=tab_px[16*96+45];hole_p=tab_px[26*96+45]
+        rr,rg,rb,ra=(ring_p>>12)&0xF,(ring_p>>8)&0xF,(ring_p>>4)&0xF,ring_p&0xF
+        assert ra==0xF and rr==rg==rb>=12,(hex(ic_id),hex(ring_p))
+        assert ((hole_p>>12)&0xF)<=4,(hex(ic_id),hex(hole_p))
+    # Toggle back to Mutsumi -> Bank 0 + icon.cfg style=0 + Mutsumi pixels restored.
+    nav_click(0,top_pages[3])
+    assert paint_p4()=='Mutsumi'
+    assert_tab_bank(0x0205FF00)
+    assert struct.unpack('<3I',boot.files[m.DATA+'icon.cfg'][:12])==(0x314E4349,1,0)
+    bound_icons.clear();invoke('lv_tramp_img_lookup',rec_out,0,0x0205FF01)
+    mut_px=struct.unpack('<6144H',u.mem_read(bound_icons[0][1]+16,96*64*2))
+    assert ((mut_px[36*96+45]>>12)&0xF)>=((mut_px[36*96+45]>>8)&0xF)>=11
+    # Persistent write failure preserves prior style & bank and reports 保存失败.
+    prev_dispatch=boot.dispatch
+    def fail_icon_sync(n,a,b,c,e):
+        if n==118 and boot.fds[a][0].endswith('icon.cfg.new'):return -5
+        return prev_dispatch(n,a,b,c,e)
+    boot.dispatch=fail_icon_sync
+    nav_click(0,top_pages[3])
+    boot.dispatch=prev_dispatch
+    assert paint_p4()=='保存失败'
+    assert_tab_bank(0x0205FF00)
+    assert struct.unpack('<3I',boot.files[m.DATA+'icon.cfg'][:12])==(0x314E4349,1,0)
+    # Retry succeeds and persists Normal; fresh process reload reads Normal from icon.cfg, while corrupt CRC falls back to Mutsumi.
+    nav_click(0,top_pages[3])
+    assert paint_p4()=='Normal'
+    assert_tab_bank(0x0205FF04)
+    u.mem_write(pre_sym('tab7_icon_loaded'),b'\x00')
+    u.mem_write(pre_sym('tab7_icon_style'),b'\x00')
+    u.mem_write(pre_sym('icon_tab_ready'),bytes(6))
+    u.mem_write(da+0x32c,struct.pack('<I',0))
+    bound_icons.clear();invoke('lv_tramp_img_lookup',rec_out,0,0x0205FF01)
+    reloaded_px=struct.unpack('<6144H',u.mem_read(bound_icons[0][1]+16,96*64*2))
+    assert ((reloaded_px[16*96+45]>>12)&0xF)==((reloaded_px[16*96+45]>>8)&0xF)==((reloaded_px[16*96+45]>>4)&0xF)>=12
+    assert paint_p4()=='Normal'
+    bad_cfg=bytearray(boot.files[m.DATA+'icon.cfg']);bad_cfg[-1]^=0xff;boot.files[m.DATA+'icon.cfg']=bytes(bad_cfg)
+    u.mem_write(pre_sym('tab7_icon_loaded'),b'\x00')
+    u.mem_write(pre_sym('icon_tab_ready'),bytes(6))
+    bound_icons.clear();invoke('lv_tramp_img_lookup',rec_out,0,0x0205FF01)
+    fallback_px=struct.unpack('<6144H',u.mem_read(bound_icons[0][1]+16,96*64*2))
+    assert ((fallback_px[36*96+45]>>12)&0xF)>=((fallback_px[36*96+45]>>8)&0xF)>=11
+    assert paint_p4()=='Mutsumi'
+    boot.files.pop(m.DATA+'icon.cfg',None)
     perf_begin('badge_128_cached_requests')
     for _ in range(128):invoke('lv_tramp_img_lookup',rec_out,0,0x0205FF17)
     perf_end()
@@ -436,7 +525,7 @@ def test_ui(m,Boot,out):
         nav_click(5,top_pages[0]);assert read_word(tab+8)==1 and read_word(page+8)==6
     def exit_library_commit():
         press_menu()
-        assert read_word(tab+8)==3 and read_word(tab+0x18)==1 and not transaction['active']
+        assert read_word(tab+8)==4 and read_word(tab+0x18)==1 and not transaction['active']
     def check_kernel(raw):
         count=struct.unpack_from('<I',raw,12)[0]
         assert word(4)==0 and word(12)==0 and word(20)==count+1
@@ -547,7 +636,7 @@ def test_ui(m,Boot,out):
     assert read_word(tab+8)==1
     boot.files[m.DATA+'zve10_looks.bin']=old_bundle
     press_menu() # Second MENU discards safely so user is never trapped!
-    assert read_word(tab+8)==3 and boot.files[m.DATA+'zve10_looks.bin']==packs[0][1]
+    assert read_word(tab+8)==4 and boot.files[m.DATA+'zve10_looks.bin']==packs[0][1]
     off_dash=paint_dashboard()
     assert off_dash[0]==('自定义 LUT',None),off_dash[0]
     assert off_dash[1]==('滤镜强度','先选滤镜'),off_dash[1]
@@ -567,7 +656,7 @@ def test_ui(m,Boot,out):
         assert bytes(u.mem_read(state,1980))==before_state
         assert bytes(kernel.mem_read(ksyms['catalog'],18*2048))==before_catalog
     press_menu();assert read_word(tab+8)==1
-    press_menu();assert read_word(tab+8)==3
+    press_menu();assert read_word(tab+8)==4
     boot.dispatch=original_dispatch
     # Trigger cold-start notice (-28) via MENU commit and verify it persists across entering/cancelling View 32.
     open_library();assert library_call('zvc_library_choose',0,3,0)==0
@@ -585,7 +674,7 @@ def test_ui(m,Boot,out):
     invoke('lv_before_enter',button,leaf,da);assert word(4)==0
     u.mem_write(leaf+0x20,struct.pack('<I',6))
     # Return to Top Page 1 after opening SYS_SLOTS above.
-    press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==1
+    press_menu();assert read_word(tab+8)==4 and read_word(tab+0x18)==1
     # Issue #7: mode-conflict pre-check (SCN/iAuto factor 0x16 and Picture Effect inhibit 0xf9)
     # plus defense-in-depth ViewCreativeStyle::UserIsBootEnable (0x865ee0) abort recovery.
     saved_cfg_before=boot.files.get(m.DATA+'zvc.cfg')
@@ -606,9 +695,11 @@ def test_ui(m,Boot,out):
             batch=direct_texts[texts_before:]
             assert (button+0x5470,'当前模式不可用') in batch,(flag_name,row_idx,batch)
             assert (mock_buttons[row_idx]+0xB60,'当前模式不可用') in batch,(flag_name,row_idx,batch)
-        # Row 6 (常用滤镜) and Pages 2/3 (屏幕色彩/屏幕精调) remain unaffected under inhibit.
-        open_library();press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==1
-        nav_click(3,top_pages[1]);assert read_word(tab+8)==1;press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==2
+        # Row 6 (常用滤镜) and Pages 2/3/4 (屏幕色彩/屏幕精调/插件设置) remain unaffected under inhibit.
+        open_library();press_menu();assert read_word(tab+8)==4 and read_word(tab+0x18)==1
+        nav_click(3,top_pages[1]);assert read_word(tab+8)==1;press_menu();assert read_word(tab+8)==4 and read_word(tab+0x18)==2
+        nav_click(0,top_pages[3]);assert read_word(tab+8)==4 and read_word(tab+0x18)==4
+        nav_click(0,top_pages[3]);assert read_word(tab+8)==4 and read_word(tab+0x18)==4
         flag[0]=0
         # Clearing the inhibit immediately restores normal View 32 entry and Page 1 heading.
         texts_before=len(direct_texts)
@@ -633,10 +724,10 @@ def test_ui(m,Boot,out):
     invoke(view+0x865ee0,view_obj)
     assert u.reg_read(UC_ARM_REG_R0)==1 and not cautions and word(4)==1 and word(24)==word(20)
     action(13);exit_view()
-    report={'status':'arm_menu_logic_passed','cases':['open native view 32','19 leaf rows','saved cursor','visible row bounds','off','preview switch','save stable look ID','restore native row table','cancel drafts','failed save retains prior selection','native passthrough','active dashboard live values','off-state dashboard guidance','live in-place pack refresh','view32 save error isolation','cold-start notice persists across view32','3-page native top tab','hardware MENU step-back','4-brand slot removal and defaults','MENU auto-commit hot update','custom RGBA4444 icon hook','mode-conflict inhibit pre-check','boot-enable abort state recovery'],
+    report={'status':'arm_menu_logic_passed','cases':['open native view 32','19 leaf rows','saved cursor','visible row bounds','off','preview switch','save stable look ID','restore native row table','cancel drafts','failed save retains prior selection','native passthrough','active dashboard live values','off-state dashboard guidance','live in-place pack refresh','view32 save error isolation','cold-start notice persists across view32','4-page native top tab','live dual Tab 7 icon toggle (Mutsumi/Normal)','hardware MENU step-back','4-brand slot removal and defaults','MENU auto-commit hot update','custom RGBA4444 icon hook','mode-conflict inhibit pre-check','boot-enable abort state recovery'],
             'lut_dashboard_shortcuts':5,'builtin_pack_cycle':False,'editable_live_library':True,'mixed_sources_preserve_adjustments':True,'noop_apply_spends_no_grid_bank':True,'hot_switch_failure_cases':['begin','load','config','commit','grid_budget'],
             'submenu_native_serials_consecutive':True,'logical_actions_independent_of_row_position':True,
-            'native_root_preserved':True,'six_owned_rows':True,'three_page_top_tab':True,
+            'native_root_preserved':True,'six_owned_rows':True,'four_page_top_tab':True,'dual_tab7_icon_toggle':True,
             'menu_key_step_back_and_auto_commit':True,'custom_rgba4444_icons':True,
             'menu_hook_action15_only':True,'inactive_or_foreign_controller_pass_through':True,
             'lcd_submenu_save_cancel_focus_and_unavailable_gate':True,'lcd_rpc_pending_and_original_compare':True,

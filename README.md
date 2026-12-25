@@ -22,9 +22,9 @@ Standalone source repository for custom LUT profiles, LCD screen color calibrati
 
 | Module | Summary & Current Status | Details |
 | --- | --- | --- |
-| **Native 7th Tab 3-Page Menu & View 32** | Appends a Sony-aligned custom character tab icon (`96×64`) to the top bar, supporting left/right paging (`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`), mode-conflict protection (`SCN`/`iAuto`/Picture Effect), hardware `MENU` step-back, custom View 32 left-belt wireframe badges, and 7 live parameters | [UI Design & Dev Status](docs/menu-development.md) |
-| **26 Built-in Deduplicated Looks (4 Brands)** | Ships **`original18` (Original 18)** by default, with 26 deduplicated looks across 4 brands built in (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4); pick into 18 slots from `常用滤镜` (Favorite Looks) and auto-commit atomically on `MENU` | [3-Page Menu & Screen Color](docs/screen-color.md) · [Adapted LUT Catalog](looks/README.md) |
-| **LCD Screen Calibration (Background Service)** | Supports on/off toggle, 6 presets, compare-original, and 8 dual-step fine-tuning controls (`±1 / ±5`), disabled by default; offline ARM/QEMU gates and on-camera fix confirmed, while instrumented color accuracy, external-output isolation, and MTF2 touch remain incomplete | [3-Page Menu & Screen Color](docs/screen-color.md) · [Changelog](CHANGELOG.md) |
+| **Native 7th Tab 4-Page Menu & View 32** | Appends a Sony-aligned custom tab icon (`96×64`, default `Mutsumi` character / live-switchable `Normal` tri-circle) to the top bar, supporting left/right paging (`1/4 自定义 LUT` / `2/4 屏幕色彩` / `3/4 屏幕精调` / `4/4 插件设置`), mode-conflict protection (`SCN`/`iAuto`/Picture Effect), hardware `MENU` step-back, custom View 32 left-belt wireframe badges, and 7 live parameters | [UI Design & Dev Status](docs/menu-development.md) |
+| **26 Built-in Deduplicated Looks (4 Brands)** | Ships **`original18` (Original 18)** by default, with 26 deduplicated looks across 4 brands built in (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4); pick into 18 slots from `常用滤镜` (Favorite Looks) and auto-commit atomically on `MENU` | [4-Page Menu & Screen Color](docs/screen-color.md) · [Adapted LUT Catalog](looks/README.md) |
+| **LCD Screen Calibration (Background Service)** | Supports on/off toggle, 6 presets, compare-original, and 8 dual-step fine-tuning controls (`±1 / ±5`), disabled by default; offline ARM/QEMU gates and on-camera fix confirmed, while instrumented color accuracy, external-output isolation, and MTF2 touch remain incomplete | [4-Page Menu & Screen Color](docs/screen-color.md) · [Changelog](CHANGELOG.md) |
 | **Native 5GHz Wi-Fi Unlock (`CN`)** | Unlocks `CautionConfig.so` (`0xCAFB00`: `15→0B`) and three properties (`54 / 01 / 02 / 16`) to enable `2.4GHz / 5GHz` band selection in the native menu | [5GHz Wi-Fi Install](docs/install-wifi.md) |
 | **Offline Gates & AI One-Click Guide** | Firmware SHA-256 lock, native Sony loader QEMU gate, double-snapshot check (`preflight-second`), Windows `USBSTOR` auto-restore, plus `AGENTS.md` and `ai-workflow.json` | [AI One-Click Playbook](docs/ai-install.md) · [AGENTS.md](AGENTS.md) |
 
@@ -120,7 +120,7 @@ flowchart TD
 | `docs/` & `docs/zh-CN/` | Setup, install, recovery, UI design, AI playbook (`EN` default & `zh-CN` mirror), plus `ai-workflow.json` | Yes |
 | `docs/records/` | Historical incident investigations, failed packages, benchmarks, and fix records (`README` bilingual; dated records in Chinese) | Yes |
 | `looks/` | 42 deduplicated `.zvelook` recipes, `catalog.json`, and 3 `builtin/` packs (`README` bilingual) | Yes |
-| `src/menu/` & `src/enhancements/` | 7th-tab 3-page menu, custom icons, LCD calibration backend, and unintegrated MTF2 helper | Yes |
+| `src/menu/` & `src/enhancements/` | 7th-tab 4-page menu, dual-style custom icons, LCD calibration backend, and unintegrated MTF2 helper | Yes |
 | `tools/` & `scripts/` | Build, QEMU verification, camera install, release audit, and Windows USB driver scripts | Yes |
 | `manifests/` & `vendor/` & `zvcolor/` | Pinned metadata, upstream MIT/GPL sources, and ZV-1 transport layer | Yes |
 | `licenses/` & `THIRD_PARTY_NOTICES.md` | License texts and open-source provenance boundaries | Yes |
@@ -143,7 +143,7 @@ flowchart TD
 - [Recovery & Troubleshooting](docs/recovery.md) — Quick triage table, LUT disable (`zvc.disable`), startup recovery, and hardware unbrick limits
 
 ### Design & Technical Reference
-- [3-Page Native Menu & Screen Color](docs/screen-color.md) — 3-page architecture, 26-look 4-brand library, 8-update cap, LCD calibration, and read-only probing
+- [4-Page Native Menu & Screen Color](docs/screen-color.md) — 4-page architecture (LUT, LCD calibration, live icon toggle), 26-look 4-brand library, 8-update cap, and read-only probing
 - [LUT Menu UI Design & Dev Status](docs/menu-development.md) — Authoritative UI layout diagrams, custom icons & View 32 badges, binary hooks, and module status
 - [Original Adaptation Method & Research Workflow](docs/adaptation-method.md) — Imaging hooks, menu mapping, highlight audit, and Wi-Fi disassembly derivation
 - [Provenance, Licenses & Release Boundaries](THIRD_PARTY_NOTICES.md) — Pinned upstream commits, MIT/GPL licenses, and Git exclusions

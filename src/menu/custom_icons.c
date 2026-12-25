@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT
  * Procedural Sony-style RGBA4444 custom image synthesizer for:
- *  - Tab 7 top-bar icon (0x0205FF00..0x0205FF02): Sony-aligned folder tab + 45x46 full-color RGBA4444 custom character emblem
+ *  - Tab 7 top-bar icon (0x0205FF00..02 / alt bank 0x0205FF04..06): live-switchable
+ *    Mutsumi (default, 45x46 full-color RGBA4444) or Normal (monochrome tri-circle)
  *  - View 32 left-belt wireframe badges (0x0205FF10..0x0205FF35): white lo / orange hi
  */
 #include "zv1_menu_ui.h"
@@ -24,8 +25,18 @@
 typedef void (*libobj_bind_fn)(u32 out, u32 record, u32 arena);
 typedef void (*libobj_ctor_fn)(u32 out);
 
-static u32 icon_tab_recs[3][(ICON_HDR_SZ + ICON_TAB_W * ICON_TAB_H * 2u) / 4u];
-static uint8_t icon_tab_ready[3];
+#define TAB7_ICON_CFG_PATH "/setting/zvc/icon.cfg"
+#define TAB7_ICON_CFG_TMP  "/setting/zvc/icon.cfg.new"
+#define TAB7_ICON_MAGIC    0x314E4349u /* "ICN1" */
+#define TAB7_ICON_VERSION  1u
+#define TAB7_STYLE_MUTSUMI 0u
+#define TAB7_STYLE_NORMAL  1u
+
+static u32 icon_tab_recs[2][3][(ICON_HDR_SZ + ICON_TAB_W * ICON_TAB_H * 2u) / 4u];
+static uint8_t icon_tab_ready[2][3];
+static uint8_t tab7_icon_loaded;
+static uint8_t tab7_icon_style; /* 0 = Mutsumi (default), 1 = Normal */
+static int tab7_icon_error;
 static u32 icon_badge_recs[19][2][(ICON_HDR_SZ + ICON_BADGE_W * ICON_BADGE_H * 2u) / 4u];
 static uint8_t icon_badge_ready[19][2];
 static char icon_badge_ids[19][ZVC_LOOK_ID_BYTES];
@@ -242,32 +253,98 @@ static uint16_t tab7_emblem_px[TAB7_EMBLEM_W * TAB7_EMBLEM_H] __attribute__((sec
     0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0xFFF2u,0x68D4u,0x3366u,0x9EC8u,0x8CAAu,0x6A9Au,0x335Au,0x4469u,0x0147u,0xFFF7u,0xFFFDu,0xFFEEu,0xFFF7u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,0x0000u,
 };
 
-static u32 *build_tab_icon(u32 variant)
+static void tab7_icon_ensure_loaded(void)
 {
+    if (tab7_icon_loaded)
+        return;
+    tab7_icon_loaded = 1u;
+    tab7_icon_style = TAB7_STYLE_MUTSUMI;
+    u32 cfg[4];
+    int n = read_all(CALL(5, TAB7_ICON_CFG_PATH, O_NOFOLLOW, 0),
+                     (uint8_t *)cfg, sizeof(cfg));
+    if (n == (int)sizeof(cfg) &&
+        cfg[0] == TAB7_ICON_MAGIC &&
+        cfg[1] == TAB7_ICON_VERSION &&
+        cfg[2] <= TAB7_STYLE_NORMAL &&
+        cfg[3] == zvc_crc32((const uint8_t *)cfg, 12u)) {
+        tab7_icon_style = (uint8_t)cfg[2];
+    }
+}
+
+static int tab7_icon_toggle(void)
+{
+    tab7_icon_ensure_loaded();
+    u32 next = (tab7_icon_style == TAB7_STYLE_MUTSUMI) ? TAB7_STYLE_NORMAL : TAB7_STYLE_MUTSUMI;
+    u32 cfg[4];
+    cfg[0] = TAB7_ICON_MAGIC;
+    cfg[1] = TAB7_ICON_VERSION;
+    cfg[2] = next;
+    cfg[3] = zvc_crc32((const uint8_t *)cfg, 12u);
+    if (replace_file(TAB7_ICON_CFG_PATH, TAB7_ICON_CFG_TMP,
+                     (const uint8_t *)cfg, sizeof(cfg)) != 0) {
+        tab7_icon_error = -5;
+        return -5;
+    }
+    long dir = CALL(5, "/setting/zvc", O_DIRECTORY | O_NOFOLLOW, 0);
+    if (dir >= 0) {
+        CALL(118, dir, 0, 0);
+        CALL(6, dir, 0, 0);
+    }
+    tab7_icon_style = (uint8_t)next;
+    tab7_icon_error = 0;
+    for (u32 b = 0; b < 2u; b++)
+        for (u32 v = 0; v < 3u; v++)
+            icon_tab_ready[b][v] = 0u;
+    return 0;
+}
+
+static int in_tricircle_rings(i32 qx, i32 qy)
+{
+    /* Equilateral tri-circle color-filter emblem in quarter-pixel coordinates:
+     * centered at local (45, 34) -> screen (578, 34), matching Sony Tabs 1..6.
+     * Outer R = 12.25px (49 qpx), inner r = 8.0px (32 qpx) -> 4.25px chunky stroke. */
+    static const i32 cx[3] = {180, 149, 211};
+    static const i32 cy[3] = {106, 160, 160};
+    for (u32 k = 0; k < 3u; k++) {
+        i32 dx = qx - cx[k];
+        i32 dy = qy - cy[k];
+        i32 d2 = dx * dx + dy * dy;
+        if (d2 >= 1024 && d2 <= 2401)
+            return 1;
+    }
+    return 0;
+}
+
+static u32 *build_tab_icon(u32 bank, u32 variant, u32 resid)
+{
+    bank = bank ? 1u : 0u;
     if (variant >= 3u)
         variant = 0u;
-    u32 *rec = icon_tab_recs[variant];
-    if (icon_tab_ready[variant])
+    tab7_icon_ensure_loaded();
+    u32 *rec = icon_tab_recs[bank][variant];
+    if (icon_tab_ready[bank][variant])
         return rec;
-    init_record_header(rec, ZV1_ICON_TAB_NORM + variant, ICON_TAB_W, ICON_TAB_H);
+    init_record_header(rec, resid, ICON_TAB_W, ICON_TAB_H);
     uint16_t *px = (uint16_t *)((uint8_t *)rec + ICON_HDR_SZ);
     for (u32 i = 0; i < ICON_TAB_W * ICON_TAB_H; i++)
         px[i] = 0u;
 
+    int normal = (tab7_icon_style == TAB7_STYLE_NORMAL);
+
     /* 1. Sony-aligned tab backdrop & folder-tab borders (y=0..5 and x=0..1, 89..95 stay transparent). */
     for (u32 y = 6u; y < ICON_TAB_H; y++) {
         if (variant == 0u) {
-            /* Unselected: transparent upper field + velvety 2x2 Bayer-dithered deep forest-sage bottom glow. */
+            /* Unselected: transparent upper field + velvety 2x2 Bayer-dithered bottom glow. */
             if (y < 37u)
                 continue;
             u32 t = y - 36u;
-            u32 r8 = (t * 210u) >> 8;
-            u32 g8 = (t * 620u) >> 8;
-            u32 b8 = (t * 500u) >> 8;
+            u32 r8 = normal ? 0u : ((t * 210u) >> 8);
+            u32 g8 = (t * (normal ? 683u : 620u)) >> 8;
+            u32 b8 = (t * (normal ? 777u : 500u)) >> 8;
             for (u32 x = 3u; x <= 87u; x++) {
                 u32 dx = x >= 45u ? (x - 45u) : (45u - x);
                 u32 lift = 256u - ((dx * dx * 11u) >> 8);
-                u32 r = bayer_quant4((r8 * lift) >> 8, x, y);
+                u32 r = normal ? 0u : bayer_quant4((r8 * lift) >> 8, x, y);
                 u32 g = bayer_quant4((g8 * lift) >> 8, x, y);
                 u32 b = bayer_quant4((b8 * lift) >> 8, x, y);
                 if (r || g || b)
@@ -287,12 +364,12 @@ static u32 *build_tab_icon(u32 variant)
                 uint16_t side_c = RGBA4(sc, sc, sc, 15u);
                 px[y * ICON_TAB_W + 2u] = side_c;
                 px[y * ICON_TAB_W + 88u] = side_c;
-                /* Top-to-bottom deep forest-slate gradient fading smoothly to pure black at y=61..63. */
+                /* Top-to-bottom gradient fading smoothly to pure black at y=61..63. */
                 u32 u = y - 7u;
                 u32 t = u < 54u ? (54u - u) : 0u;
-                u32 r8 = (t * (variant == 2u ? 170u : 110u)) >> 8;
-                u32 g8 = (t * (variant == 2u ? 540u : 410u)) >> 8;
-                u32 b8 = (t * (variant == 2u ? 600u : 460u)) >> 8;
+                u32 r8 = (t * (normal ? (variant == 2u ? 171u : 95u) : (variant == 2u ? 170u : 110u))) >> 8;
+                u32 g8 = (t * (normal ? (variant == 2u ? 815u : 654u) : (variant == 2u ? 540u : 410u))) >> 8;
+                u32 b8 = (t * (normal ? (variant == 2u ? 891u : 711u) : (variant == 2u ? 600u : 460u))) >> 8;
                 for (u32 x = 3u; x <= 87u; x++) {
                     u32 r = bayer_quant4(r8, x, y);
                     u32 g = bayer_quant4(g8, x, y);
@@ -303,55 +380,68 @@ static u32 *build_tab_icon(u32 variant)
         }
     }
 
-    /* 2. Pass 1: Sony-style soft dark drop shadow (+1, +2) from the emblem alpha silhouette. */
-    for (u32 sy = 0u; sy < TAB7_EMBLEM_H; sy++) {
-        u32 dy = TAB7_EMBLEM_OY + sy + 2u;
-        if (dy < 7u || dy >= ICON_TAB_H)
-            continue;
-        for (u32 sx = 0u; sx < TAB7_EMBLEM_W; sx++) {
-            u32 sa = tab7_emblem_px[sy * TAB7_EMBLEM_W + sx] & 0xFu;
-            if (!sa)
-                continue;
-            u32 dx = TAB7_EMBLEM_OX + sx + 1u;
-            if (dx < 3u || dx > 87u)
-                continue;
-            uint16_t cur = px[dy * ICON_TAB_W + dx];
-            u32 br = (cur >> 12) & 0xFu;
-            u32 bg = (cur >> 8) & 0xFu;
-            u32 bb = (cur >> 4) & 0xFu;
-            u32 ba = cur & 0xFu;
-            if (!ba)
-                br = bg = bb = 0u;
-            u32 inv = 16u - ((sa * 11u) >> 4);
-            br = (br * inv) >> 4;
-            bg = (bg * inv) >> 4;
-            bb = (bb * inv) >> 4;
-            u32 na = (sa * 12u) >> 4;
-            if (na > ba) ba = na;
-            px[dy * ICON_TAB_W + dx] = RGBA4(br, bg, bb, ba > 15u ? 15u : ba);
-        }
-    }
-
-    /* 3. Pass 2: Composite 45x46 full-color RGBA4444 custom character emblem centered at (45, 34). */
-    for (u32 sy = 0u; sy < TAB7_EMBLEM_H; sy++) {
-        u32 dy = TAB7_EMBLEM_OY + sy;
-        for (u32 sx = 0u; sx < TAB7_EMBLEM_W; sx++) {
-            uint16_t sp = tab7_emblem_px[sy * TAB7_EMBLEM_W + sx];
-            u32 sa = sp & 0xFu;
-            if (!sa)
-                continue;
-            u32 dx = TAB7_EMBLEM_OX + sx;
-            u32 sr = (sp >> 12) & 0xFu;
-            u32 sg = (sp >> 8) & 0xFu;
-            u32 sb = (sp >> 4) & 0xFu;
-            if (variant == 0u) {
-                sr = (sr * 15u + 8u) >> 4;
-                sg = (sg * 15u + 8u) >> 4;
-                sb = (sb * 15u + 8u) >> 4;
+    if (normal) {
+        /* 2a. Normal style: 4x4 supersampled monochrome chunky tri-circle emblem with drop shadow. */
+        u32 base_fg = variant == 0u ? 13u : 14u;
+        for (u32 y = 12u; y < 57u; y++) {
+            u32 fg_l = y > 40u ? (base_fg - 1u) : base_fg;
+            for (u32 x = 21u; x < 71u; x++) {
+                u32 fg_hits = 0u, sh_hits = 0u;
+                for (u32 sy = 0; sy < 4u; sy++) {
+                    i32 qy = (i32)(y * 4u + sy);
+                    for (u32 sx = 0; sx < 4u; sx++) {
+                        i32 qx = (i32)(x * 4u + sx);
+                        if (in_tricircle_rings(qx, qy))
+                            fg_hits++;
+                        if (in_tricircle_rings(qx - 5, qy - 7))
+                            sh_hits++;
+                    }
+                }
+                if (!fg_hits && !sh_hits)
+                    continue;
+                uint16_t cur = px[y * ICON_TAB_W + x];
+                u32 br = (cur >> 12) & 0xFu;
+                u32 bg = (cur >> 8) & 0xFu;
+                u32 bb = (cur >> 4) & 0xFu;
+                u32 ba = cur & 0xFu;
+                if (!ba)
+                    br = bg = bb = 0u;
+                if (sh_hits) {
+                    u32 inv = 16u - ((sh_hits * 13u) >> 4);
+                    br = (br * inv) >> 4;
+                    bg = (bg * inv) >> 4;
+                    bb = (bb * inv) >> 4;
+                    u32 sa = (sh_hits * 14u) >> 4;
+                    if (sa > ba) ba = sa;
+                }
+                if (fg_hits) {
+                    u32 inv = 16u - fg_hits;
+                    br = (br * inv + fg_l * fg_hits + 8u) >> 4;
+                    bg = (bg * inv + fg_l * fg_hits + 8u) >> 4;
+                    bb = (bb * inv + fg_l * fg_hits + 8u) >> 4;
+                    u32 fa = (fg_hits * 15u + 8u) >> 4;
+                    if (fa > ba) ba = fa;
+                }
+                if (br > 15u) br = 15u;
+                if (bg > 15u) bg = 15u;
+                if (bb > 15u) bb = 15u;
+                if (ba > 15u) ba = 15u;
+                px[y * ICON_TAB_W + x] = RGBA4(br, bg, bb, ba);
             }
-            if (sa == 15u) {
-                px[dy * ICON_TAB_W + dx] = RGBA4(sr, sg, sb, 15u);
-            } else {
+        }
+    } else {
+        /* 2b. Mutsumi style (default): soft dark drop shadow (+1, +2) + 45x46 full-color RGBA4444 emblem. */
+        for (u32 sy = 0u; sy < TAB7_EMBLEM_H; sy++) {
+            u32 dy = TAB7_EMBLEM_OY + sy + 2u;
+            if (dy < 7u || dy >= ICON_TAB_H)
+                continue;
+            for (u32 sx = 0u; sx < TAB7_EMBLEM_W; sx++) {
+                u32 sa = tab7_emblem_px[sy * TAB7_EMBLEM_W + sx] & 0xFu;
+                if (!sa)
+                    continue;
+                u32 dx = TAB7_EMBLEM_OX + sx + 1u;
+                if (dx < 3u || dx > 87u)
+                    continue;
                 uint16_t cur = px[dy * ICON_TAB_W + dx];
                 u32 br = (cur >> 12) & 0xFu;
                 u32 bg = (cur >> 8) & 0xFu;
@@ -359,21 +449,58 @@ static u32 *build_tab_icon(u32 variant)
                 u32 ba = cur & 0xFu;
                 if (!ba)
                     br = bg = bb = 0u;
-                u32 a16 = sa + (sa >> 3); /* maps 1..15 -> 1..16 without division */
-                u32 inv = 16u - a16;
-                u32 nr = (sr * a16 + br * inv + 8u) >> 4;
-                u32 ng = (sg * a16 + bg * inv + 8u) >> 4;
-                u32 nb = (sb * a16 + bb * inv + 8u) >> 4;
-                u32 na = sa > ba ? sa : ba;
-                if (nr > 15u) nr = 15u;
-                if (ng > 15u) ng = 15u;
-                if (nb > 15u) nb = 15u;
-                px[dy * ICON_TAB_W + dx] = RGBA4(nr, ng, nb, na);
+                u32 inv = 16u - ((sa * 11u) >> 4);
+                br = (br * inv) >> 4;
+                bg = (bg * inv) >> 4;
+                bb = (bb * inv) >> 4;
+                u32 na = (sa * 12u) >> 4;
+                if (na > ba) ba = na;
+                px[dy * ICON_TAB_W + dx] = RGBA4(br, bg, bb, ba > 15u ? 15u : ba);
+            }
+        }
+
+        for (u32 sy = 0u; sy < TAB7_EMBLEM_H; sy++) {
+            u32 dy = TAB7_EMBLEM_OY + sy;
+            for (u32 sx = 0u; sx < TAB7_EMBLEM_W; sx++) {
+                uint16_t sp = tab7_emblem_px[sy * TAB7_EMBLEM_W + sx];
+                u32 sa = sp & 0xFu;
+                if (!sa)
+                    continue;
+                u32 dx = TAB7_EMBLEM_OX + sx;
+                u32 sr = (sp >> 12) & 0xFu;
+                u32 sg = (sp >> 8) & 0xFu;
+                u32 sb = (sp >> 4) & 0xFu;
+                if (variant == 0u) {
+                    sr = (sr * 15u + 8u) >> 4;
+                    sg = (sg * 15u + 8u) >> 4;
+                    sb = (sb * 15u + 8u) >> 4;
+                }
+                if (sa == 15u) {
+                    px[dy * ICON_TAB_W + dx] = RGBA4(sr, sg, sb, 15u);
+                } else {
+                    uint16_t cur = px[dy * ICON_TAB_W + dx];
+                    u32 br = (cur >> 12) & 0xFu;
+                    u32 bg = (cur >> 8) & 0xFu;
+                    u32 bb = (cur >> 4) & 0xFu;
+                    u32 ba = cur & 0xFu;
+                    if (!ba)
+                        br = bg = bb = 0u;
+                    u32 a16 = sa + (sa >> 3); /* maps 1..15 -> 1..16 without division */
+                    u32 inv = 16u - a16;
+                    u32 nr = (sr * a16 + br * inv + 8u) >> 4;
+                    u32 ng = (sg * a16 + bg * inv + 8u) >> 4;
+                    u32 nb = (sb * a16 + bb * inv + 8u) >> 4;
+                    u32 na = sa > ba ? sa : ba;
+                    if (nr > 15u) nr = 15u;
+                    if (ng > 15u) ng = 15u;
+                    if (nb > 15u) nb = 15u;
+                    px[dy * ICON_TAB_W + dx] = RGBA4(nr, ng, nb, na);
+                }
             }
         }
     }
 
-    icon_tab_ready[variant] = 1u;
+    icon_tab_ready[bank][variant] = 1u;
     return rec;
 }
 
@@ -522,7 +649,9 @@ static void custom_icon_impl(u32 out, u32 resid, const LvState *live, const u32 
         return;
     u32 *rec = 0;
     if (resid >= ZV1_ICON_TAB_NORM && resid <= ZV1_ICON_TAB_FOC) {
-        rec = build_tab_icon(resid - ZV1_ICON_TAB_NORM);
+        rec = build_tab_icon(0u, resid - ZV1_ICON_TAB_NORM, resid);
+    } else if (resid >= ZV1_ICON_TAB_ALT_NORM && resid <= ZV1_ICON_TAB_ALT_FOC) {
+        rec = build_tab_icon(1u, resid - ZV1_ICON_TAB_ALT_NORM, resid);
     } else if (resid >= ZV1_ICON_BADGE_BASE && resid < ZV1_ICON_BADGE_BASE + 38u) {
         u32 idx = resid - ZV1_ICON_BADGE_BASE;
         rec = build_badge_icon(live, idx >> 1, idx & 1u);

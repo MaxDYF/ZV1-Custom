@@ -13,7 +13,7 @@
 #define ZV1_STOCK_BLANK_RESID   0x0204E003u /* Sony stock InvisibleTextResid (freezes TextSprite!) */
 #define ZV1_STOCK_VISIBLE_RESID 0x0204E0DEu /* Sony stock non-invisible resid ("自定义") */
 #define ZV1_DASHBOARD_ROWS      6u
-#define ZV1_TOP_PAGE_COUNT      3u
+#define ZV1_TOP_PAGE_COUNT      4u
 #define ZV1_MENU_HEADING_OFFSET 0x5470u     /* Centered GEN_Label page title */
 
 /* Custom RGBA4444 image resource IDs intercepted in libObj.so. */
@@ -21,11 +21,15 @@
 #define ZV1_ICON_TAB_NORM       0x0205FF00u
 #define ZV1_ICON_TAB_SEL        0x0205FF01u
 #define ZV1_ICON_TAB_FOC        0x0205FF02u
+#define ZV1_ICON_TAB_ALT_NORM   0x0205FF04u /* Alternate bank for live top-bar icon repaint */
+#define ZV1_ICON_TAB_ALT_SEL    0x0205FF05u
+#define ZV1_ICON_TAB_ALT_FOC    0x0205FF06u
 #define ZV1_ICON_BADGE_BASE     0x0205FF10u /* 19 slots * 2 states (even=lo, odd=hi) */
 #define ZV1_ICON_BADGE_LO(slot) (ZV1_ICON_BADGE_BASE + ((u32)(slot) * 2u))
 #define ZV1_ICON_BADGE_HI(slot) (ZV1_ICON_BADGE_BASE + ((u32)(slot) * 2u) + 1u)
 
 /* Offsets inside style_menu.c Ctx for validating cached ViewSettingMenu pointers. */
 #define ZV1_DA_TAB_OFFSET       0x08u       /* offsetof(Ctx, tab) */
+#define ZV1_DA_ICON_BANK        0x32Cu      /* offsetof(Ctx, tab_icon_bank) */
 #define ZV1_DA_LAST_MENU        0x330u      /* offsetof(Ctx, last_menu) */
 #define ZV1_DA_MENU_GEN         0x348u      /* offsetof(Ctx, diag) + 5 * 4 */

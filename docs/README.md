@@ -25,8 +25,8 @@ Complete documentation index for the first-generation **Sony ZV-1 (firmware `2.0
 
 | Document | Contents |
 | --- | --- |
-| [3-Page Native Menu & Screen Color](screen-color.md) | 7th-tab 3-page feature architecture, 26-look 4-brand deduplicated library, 8-update cap, calibration service, and read-only probing |
-| [LUT Menu UI Design & Dev Status](menu-development.md) | 3-page menu & View 32 layout specs, custom Sony-style icons, binary hook details, and module integration status |
+| [4-Page Native Menu & Screen Color](screen-color.md) | 7th-tab 4-page feature architecture (LUT, LCD calibration, live icon toggle), 26-look 4-brand deduplicated library, 8-update cap, and read-only probing |
+| [LUT Menu UI Design & Dev Status](menu-development.md) | 4-page menu & View 32 layout specs, dual-style custom Sony-aligned icons (`Mutsumi`/`Normal`), binary hook details, and module integration status |
 | [Original Adaptation Method & Research Workflow](adaptation-method.md) | Layered reuse principles, imaging hook offsets, menu mapping, LUT fitting & highlight audit, and Wi-Fi disassembly derivation |
 | [Provenance, Licenses & Release Boundaries](../THIRD_PARTY_NOTICES.md) | Pinned upstream commits, MIT/GPL-2.0/GPL-3.0 licenses, recipe copyright notice, and Git exclusions |
 

@@ -23,9 +23,9 @@
 
 | 模块 | 功能与现状摘要 | 详细文档 |
 | --- | --- | --- |
-| **原生第 7 标签三页菜单与 View 32** | 顶栏追加与原厂对齐的自定义角色图标（`96×64`），支持左右翻页（`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`）、模式冲突保护（`SCN`/`iAuto`/照片效果）、实体 `MENU` 键逐级返回、View 32 左侧线框徽标与 7 项参数实时微调 | [UI 设计与开发状态](docs/zh-CN/menu-development.md) |
-| **四大品牌 26 款内置滤镜库** | 默认装载 **原项目 18 款（`original18`）**，内置去重四大品牌共 26 款（索尼 8 / 富士 12 / 理光 GR 2 / 适马 4）；从 `常用滤镜` 直入 18 槽位混搭并在退出时按 `MENU` 单事务自动热提交 | [三页菜单与屏幕色彩](docs/zh-CN/screen-color.md) · [已适配 LUT 目录](looks/README.zh-CN.md) |
-| **屏幕校色（后台服务）** | 支持开关、6 组预设、对比原色与 8 项双步进精调（`±1 / ±5`），默认关闭；已完成离线 ARM/QEMU 门禁与本机修复确认，仪器级色准、外接输出隔离及 MTF2 触控尚未完成 | [三页菜单与屏幕色彩](docs/zh-CN/screen-color.md) · [更新日志](CHANGELOG.zh-CN.md) |
+| **原生第 7 标签四页菜单与 View 32** | 顶栏追加与原厂对齐的自定义图标（`96×64`，默认 `Mutsumi` 角色 / 可实时切换 `Normal` 简约图标），支持左右翻页（`1/4 自定义 LUT` / `2/4 屏幕色彩` / `3/4 屏幕精调` / `4/4 插件设置`）、模式冲突保护（`SCN`/`iAuto`/照片效果）、实体 `MENU` 键逐级返回、View 32 左侧线框徽标与 7 项参数实时微调 | [UI 设计与开发状态](docs/zh-CN/menu-development.md) |
+| **四大品牌 26 款内置滤镜库** | 默认装载 **原项目 18 款（`original18`）**，内置去重四大品牌共 26 款（索尼 8 / 富士 12 / 理光 GR 2 / 适马 4）；从 `常用滤镜` 直入 18 槽位混搭并在退出时按 `MENU` 单事务自动热提交 | [四页菜单与屏幕色彩](docs/zh-CN/screen-color.md) · [已适配 LUT 目录](looks/README.zh-CN.md) |
+| **屏幕校色（后台服务）** | 支持开关、6 组预设、对比原色与 8 项双步进精调（`±1 / ±5`），默认关闭；已完成离线 ARM/QEMU 门禁与本机修复确认，仪器级色准、外接输出隔离及 MTF2 触控尚未完成 | [四页菜单与屏幕色彩](docs/zh-CN/screen-color.md) · [更新日志](CHANGELOG.zh-CN.md) |
 | **原生 5GHz Wi-Fi 解锁（`CN`）** | 精确解锁 `CautionConfig.so`（`0xCAFB00`：`15→0B`）与三项属性（`54 / 01 / 02 / 16`），在原厂菜单启用 `2.4GHz / 5GHz` 频带切换 | [5GHz Wi-Fi 安装](docs/zh-CN/install-wifi.md) |
 | **多重离线门禁与 AI 一键引导** | 固件 SHA-256 锁、原厂加载器 QEMU 门禁、双快照校验（`preflight-second`）、Windows `USBSTOR` 自动恢复，内置 `AGENTS.md` 与 `ai-workflow.json` | [AI 一键安装剧本](docs/zh-CN/ai-install.md) · [AGENTS.md](AGENTS.md) |
 
@@ -121,7 +121,7 @@ flowchart TD
 | `docs/` | 安装、准备、恢复、UI 设计、AI 剧本与 `ai-workflow.json` | 是 |
 | `docs/records/` | 全部故障调查、历史失败包、性能基准与正式修复归档 | 是 |
 | `looks/` | 42 款去重 `.zvelook` 配方、`catalog.json` 与 `builtin/` 三组内置包 | 是 |
-| `src/menu/` & `src/enhancements/` | 第 7 标签三页菜单、自定义图标、校色后端与未接入的 MTF2 辅助逻辑 | 是 |
+| `src/menu/` & `src/enhancements/` | 第 7 标签四页菜单、双风格自定义图标、校色后端与未接入的 MTF2 辅助逻辑 | 是 |
 | `tools/` & `scripts/` | 构建、QEMU 验证、真机安装、发布审计与 Windows USB 驱动脚本 | 是 |
 | `manifests/` & `vendor/` & `zvcolor/` | 固定元数据、上游 MIT/GPL 源码与 ZV-1 传输层 | 是 |
 | `licenses/` & `THIRD_PARTY_NOTICES.md` | 许可证与开源来源边界说明 | 是 |
@@ -144,7 +144,7 @@ flowchart TD
 - [恢复与故障处理](docs/zh-CN/recovery.md) — 常见异常速查表、LUT 停用、启动项恢复与硬件不可达边界
 
 ### 功能设计与技术原理
-- [三页原生菜单与屏幕色彩](docs/zh-CN/screen-color.md) — 3 页功能架构、四大品牌 18 槽位管理与 8 次热更新上限、校色与采样
+- [四页原生菜单与屏幕色彩](docs/zh-CN/screen-color.md) — 4 页功能架构（LUT、校色、顶栏图标切换）、四大品牌 18 槽位管理与 8 次热更新上限、只读采样
 - [LUT 菜单 UI 设计与开发状态](docs/zh-CN/menu-development.md) — 权威界面布局图、自定义图标与 View 32 徽标、二进制挂钩与模块状态
 - [原有适配方法与研究流程](docs/zh-CN/adaptation-method.md) — 成像钩子、菜单注入、高光审计与 Wi-Fi 反汇编推导记录
 - [来源、许可与发布边界](THIRD_PARTY_NOTICES.md) — 上游固定提交、MIT/GPL 许可与 Git 排除内容说明

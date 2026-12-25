@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Native 3-page Tab 7 (自定义 LUT / 屏幕色彩 / 屏幕精调) with hardware MENU
+ * Native 4-page Tab 7 (自定义 LUT / 屏幕色彩 / 屏幕精调 / 插件设置) with hardware MENU
  * step-back across all sub-pages, 4-brand auto-commit slot editor (zero drafts),
- * and dual-step (±1 / ±5) LCD numeric tuner.
+ * dual-step (±1 / ±5) LCD numeric tuner, and live Tab 7 top-bar icon switcher.
  */
 #define SYS_MARKER 0xf0010000u
 
@@ -11,9 +11,10 @@
 #define SYS_LOOKS 3u
 #define SYS_EDIT  4u
 
-static MenuNode sys_pages[3];
-static MenuNode *sys_page_ptrs[3];
+static MenuNode sys_pages[4];
+static MenuNode *sys_page_ptrs[4];
 static MenuNode lcd_rows[12], lcd_opts[12], *lcd_children[12][2], *lcd_page1[6], *lcd_page2[6];
+static MenuNode set_rows[1], set_opts[1], *set_children[1][2], *set_page3[1];
 static MenuNode sub_rows[6], sub_opts[6], *sub_children[6][2], *sub_ptrs[6];
 static MenuNode *lut_rows[6];
 static uintptr_t system_vtable[72];
@@ -76,6 +77,10 @@ static int sys_resid(MenuNode *n, int prop, u32 *out)
                 return 1;
             }
         }
+        if (n == &set_opts[0]) {
+            *out = SYS_MARKER + 230u;
+            return 1;
+        }
         for (u32 i = 0; i < 6u; i++) {
             if (n == &sub_opts[i]) {
                 *out = SYS_MARKER + sub_codes[i];
@@ -112,9 +117,10 @@ static void sys_attach_top(u32 ctx, u32 active_page)
     sys_page_ptrs[0] = page0;
     sys_page_ptrs[1] = &sys_pages[1];
     sys_page_ptrs[2] = &sys_pages[2];
+    sys_page_ptrs[3] = &sys_pages[3];
     tab->children = sys_page_ptrs;
     tab->child_count = (i32)ZV1_TOP_PAGE_COUNT;
-    tab->selected = (i32)(active_page >= 1u && active_page <= 3u ? active_page : 1u);
+    tab->selected = (i32)(active_page >= 1u && active_page <= ZV1_TOP_PAGE_COUNT ? active_page : 1u);
     system_page = SYS_TOP;
 }
 
@@ -184,6 +190,7 @@ static void system_init_impl(u32 ctx)
 
         sys_pages[1] = (MenuNode){system_vtable, lcd_page1, 6, (void *)ctx, tab, 3, 1, 2, 2, 1};
         sys_pages[2] = (MenuNode){system_vtable, lcd_page2, 6, (void *)ctx, tab, 3, 1, 3, 3, 1};
+        sys_pages[3] = (MenuNode){system_vtable, set_page3, 1, (void *)ctx, tab, 3, 1, 4, 4, 1};
         for (u32 i = 0; i < 12u; i++) {
             MenuNode *owner = (i < 6u) ? &sys_pages[1] : &sys_pages[2];
             u32 row = (i < 6u) ? i : (i - 6u);
@@ -193,11 +200,16 @@ static void system_init_impl(u32 ctx)
             if (i < 6u) lcd_page1[row] = &lcd_rows[i];
             else lcd_page2[row] = &lcd_rows[i];
         }
+        set_rows[0] = (MenuNode){system_vtable, set_children[0], 2, (void *)ctx, &sys_pages[3], 4, 1, 1, 1, 1};
+        set_opts[0] = (MenuNode){system_vtable, 0, 0, (void *)ctx, &set_rows[0], 5, 1, 1, 1, 2};
+        set_children[0][0] = set_children[0][1] = &set_opts[0];
+        set_page3[0] = &set_rows[0];
         system_ctx = ctx;
     }
     library_ready = 0;
     library_commit_failed = 0;
     lut_mode_blocked = 0;
+    tab7_icon_error = 0;
     clear_cached_buttons();
     sys_attach_top(ctx, 1u);
     lcd_view_valid = 0; /* Root construction never performs file I/O. */
@@ -250,12 +262,16 @@ static const char *current_heading(u32 ctx, u32 code, char buf[48])
                 return "\xe5\xb1\x8f\xe5\xb9\x95\xe8\x89\xb2\xe5\xbd\xa9"; /* 屏幕色彩 */
             if (sc >= 212u && sc <= 217u)
                 return "\xe5\xb1\x8f\xe5\xb9\x95\xe7\xb2\xbe\xe8\xb0\x83"; /* 屏幕精调 */
+            if (sc == 230u)
+                return "\xe6\x8f\x92\xe4\xbb\xb6\xe8\xae\xbe\xe7\xbd\xae"; /* 插件设置 */
         }
         MenuNode *tab = ctx ? (MenuNode *)(ctx + ZV1_DA_TAB_OFFSET) : 0;
         if (tab && tab->selected == 2)
             return "\xe5\xb1\x8f\xe5\xb9\x95\xe8\x89\xb2\xe5\xbd\xa9";
         if (tab && tab->selected == 3)
             return "\xe5\xb1\x8f\xe5\xb9\x95\xe7\xb2\xbe\xe8\xb0\x83";
+        if (tab && tab->selected == 4)
+            return "\xe6\x8f\x92\xe4\xbb\xb6\xe8\xae\xbe\xe7\xbd\xae";
         return "\xe8\x87\xaa\xe5\xae\x9a\xe4\xb9\x89 LUT";
     }
     if (system_page == SYS_SLOTS) {
@@ -286,7 +302,7 @@ static void system_refresh_heading(u32 ctx, u32 menu, u32 set_dir, u32 code)
     /* One heading update per page, not one native text layout per row.
      * code==0 explicitly refreshes after subpage navigation/errors. */
     if (code && code != ZV1_MARKER_LOOK) {
-        u32 first = system_page == SYS_TOP ? (code < SYS_MARKER + 212u ? 200u : 212u) :
+        u32 first = system_page == SYS_TOP ? (code < SYS_MARKER + 212u ? 200u : code < SYS_MARKER + 230u ? 212u : 230u) :
             system_page == SYS_EDIT ? 220u : system_page == SYS_GROUP ? 330u :
             system_page == SYS_SLOTS ? 400u + library_slot_page * 5u : 500u + library_look_page * 5u;
         if (code != SYS_MARKER + first) return;
@@ -376,6 +392,12 @@ static int system_render(u32 button, u32 marker, u32 set_dir)
     case 224:
         title = "\xe6\x81\xa2\xe5\xa4\x8d\xe5\xbd\x92\xe9\x9b\xb6"; /* 恢复归零 */
         value = "\xe5\xbd\x92\xe9\x9b\xb6 (\xc2\xb1" "0)";
+        break;
+    case 230:
+        tab7_icon_ensure_loaded();
+        title = "\xe9\xa1\xb6\xe6\xa0\x8f\xe5\x9b\xbe\xe6\xa0\x87"; /* 顶栏图标 */
+        value = tab7_icon_error ? "\xe4\xbf\x9d\xe5\xad\x98\xe5\xa4\xb1\xe8\xb4\xa5" :
+                (tab7_icon_style == TAB7_STYLE_NORMAL ? "Normal" : "Mutsumi");
         break;
     case 311:
     case 314: {
@@ -487,6 +509,9 @@ static int find_code_in_node(const MenuNode *node, u32 *out_code, int *out_page)
             *out_code = 212u + i; *out_page = 3; return (int)i;
         }
     }
+    if (node == &set_rows[0]) {
+        *out_code = 230u; *out_page = 4; return 0;
+    }
     if (system_page != SYS_TOP) {
         for (u32 i = 0; i < 6u; i++) {
             if (node == &sub_rows[i]) {
@@ -567,6 +592,9 @@ static int system_enter_impl(u32 ctx, u32 leaf, u32 menu, u32 view_base)
         edit_step = (edit_step == 1u) ? 5u : 1u;
     } else if (code == 224u) {
         edit_value = 0;
+    } else if (code == 230u) {
+        if (!tab7_icon_toggle())
+            *(u32 *)(ctx + ZV1_DA_ICON_BANK) ^= 1u;
     } else if (code == 311u) {
         library_slot_page++;
         if (library_slot_page * 5u >= sys_slots_total())
@@ -622,7 +650,7 @@ static int system_enter_impl(u32 ctx, u32 leaf, u32 menu, u32 view_base)
 
 /* Intercepts only ViewSettingMenu native action 15 (0x2dbbd4).
  * Returns 1 when stepping back inside our sub-pages (consumes closeView);
- * returns 0 on top-level Tab 7 (pages 1..3) or Tabs 1..6 so Sony closes menu normally. */
+ * returns 0 on top-level Tab 7 (pages 1..4) or Tabs 1..6 so Sony closes menu normally. */
 __attribute__((noinline))
 static int system_menu_back_impl(u32 view_obj, u32 ctx, u32 view_base)
 {
