@@ -341,8 +341,41 @@ static u32 *build_badge_icon(const LvState *live, u32 slot, u32 hi)
 
 extern u32 zvc_belt_orig_lo(u32 self, i32 index, u32 resume);
 extern u32 zvc_belt_orig_hi(u32 self, i32 index, u32 resume);
+extern u32 zvc_boot_enable_orig(u32 view_obj, u32 helper, u32 resume);
 
 __attribute__((visibility("hidden"), used)) u32 zvc_belt_binding[2] = {0u, 0u};
+
+static void restore_view32_on_abort(u32 view, LvState *live)
+{
+    static const uint8_t row_fields[5] = {0, 3, 4, 6, 8};
+    if (live->names_saved) {
+        u32 count = live->names_saved <= NUM_SLOTS ? live->names_saved : NUM_SLOTS;
+        volatile u32 *row = (volatile u32 *)(view + 0xCF8418u);
+        for (u32 i = 0; i < count; i++, row += 10u) {
+            for (u32 j = 0; j < 5u; j++)
+                row[row_fields[j]] = live->orig_rows[i][j];
+            *((volatile uint8_t *)row + 4u) = live->saved_child_count[i];
+        }
+        *(volatile u32 *)(view + 0x8636B0u) = 0x0204E0E7u; /* STOCK_TITLE */
+        live->names_saved = 0u;
+    }
+    live->confirmed = 0u;
+    live->active = 0u;
+}
+
+/* Defense-in-depth guard on ViewCreativeStyle::UserIsBootEnable (view + 0x865ee0):
+ * If native onLoad ever aborts before UserTerminate runs, clear g_lv.active and
+ * restore Sony's 19-row table and title literal so no state leaks across modes. */
+__attribute__((visibility("hidden"), noinline))
+u32 zvc_boot_enable_guard(u32 view_obj)
+{
+    u32 view = zvc_belt_binding[0];
+    LvState *live = (LvState *)zvc_belt_binding[1];
+    u32 rc = zvc_boot_enable_orig(view_obj, view + 0x865eabu, view + 0x865eebu);
+    if (!rc && live && live->magic == LUT_MAGIC && live->active)
+        restore_view32_on_abort(view, live);
+    return rc;
+}
 
 static u32 belt_override(u32 self, u32 view, const LvState *live, u32 res, int is_hi)
 {

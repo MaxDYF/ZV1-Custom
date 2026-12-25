@@ -59,7 +59,7 @@ def test_ui(m,Boot,out):
     original=ELFFile(io.BytesIO(m.ORIGINAL))
     for segment in original.iter_segments():
         if segment['p_type']=='PT_LOAD':u.mem_write(view+segment['p_vaddr'],segment.data())
-    for address,size in [(0x7f4d30,16),(0x7f572c,8),(0x867140,8),(0x865b88,10),(0x864844,8),(0x7f50cc,14),(0x2dbbd4,8),(0x843dbc,10),(0x8447ac,10)]:
+    for address,size in [(0x7f4d30,16),(0x7f572c,8),(0x867140,8),(0x865b88,10),(0x864844,8),(0x7f50cc,14),(0x2dbbd4,8),(0x843dbc,10),(0x8447ac,10),(0x865ee0,10)]:
         u.mem_write(view+address,bytes(boot.memory[address:address+size]))
     u.mem_write(obj+0x806548,bytes(boot.libobj_memory[0x806548:0x806558]))
     u.mem_write(boot.preload_base,bytes(boot.preload_memory))
@@ -71,11 +71,13 @@ def test_ui(m,Boot,out):
     u.mem_write(button+0x154,struct.pack('<I',owner))
     u.mem_write(button+0x15c,struct.pack('<II',owner,owner+0x200))
     calls=[];belt=[1];direct_texts=[];bound_icons=[];empty_icons=[]
+    inhibit_factor=[0];inhibit_setting=[0];boot_enable_factor=[0];boot_enable_wrapper=[0];cautions=[]
     def native(uc,pc,size,unused):
         if perf_phase[0]:perf[perf_phase[0]]['instructions']+=1
         if not (view<=pc<view+0xe00000 or obj<=pc<obj+0x900000):return
         if obj+0x806548<=pc<obj+0x806558:return
         if view+0x843dbc<=pc<view+0x843dc6 or view+0x8447ac<=pc<view+0x8447b6:return
+        if view+0x865ee0<=pc<view+0x865f1e:return
         if pc in (view+0x843dc6,view+0x8447b6):
             self_ptr=uc.reg_read(UC_ARM_REG_R0);idx=uc.reg_read(UC_ARM_REG_R1)
             uc.mem_write(self_ptr+0x1044,struct.pack('<I',view+0xcf8418+idx*40))
@@ -101,6 +103,23 @@ def test_ui(m,Boot,out):
             empty_icons.append(a)
         elif pc==view+0x187340:result=belt[0]
         elif pc==view+0x59b748:result=-1  # No ISP in this offline UI harness.
+        elif pc==view+0x5bdd48:
+            assert a==0 and b==0x16 and c==3 and uc.reg_read(UC_ARM_REG_R3)==1,(a,b,c)
+            result=inhibit_factor[0]
+        elif pc==view+0x5d1a72:
+            assert a==0 and b==0 and c==0xf9,(a,b,c)
+            result=inhibit_setting[0]
+        elif pc==view+0x865eaa:
+            result=boot_enable_factor[0]
+        elif pc==view+0x1802e0:
+            result=stack-0x16000
+        elif pc==view+0x59b470:
+            result=a
+        elif pc==view+0x59b494:
+            result=boot_enable_wrapper[0]
+        elif pc==view+0x186888:
+            cautions.append((a,b,c))
+            result=0
         uc.reg_write(UC_ARM_REG_R0,result&0xffffffff)
         uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
     u.hook_add(UC_HOOK_CODE,native)
@@ -548,7 +567,56 @@ def test_ui(m,Boot,out):
     u.mem_write(leaf+0x20,struct.pack('<I',7))
     invoke('lv_before_enter',button,leaf,da);assert word(4)==0
     u.mem_write(leaf+0x20,struct.pack('<I',6))
-    report={'status':'arm_menu_logic_passed','cases':['open native view 32','19 leaf rows','saved cursor','visible row bounds','off','preview switch','save stable look ID','restore native row table','cancel drafts','failed save retains prior selection','native passthrough','active dashboard live values','off-state dashboard guidance','live in-place pack refresh','view32 save error isolation','cold-start notice persists across view32','3-page native top tab','hardware MENU step-back','4-brand slot removal and defaults','MENU auto-commit hot update','custom RGBA4444 icon hook'],
+    # Return to Top Page 1 after opening SYS_SLOTS above.
+    press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==1
+    # Issue #7: mode-conflict pre-check (SCN/iAuto factor 0x16 and Picture Effect inhibit 0xf9)
+    # plus defense-in-depth ViewCreativeStyle::UserIsBootEnable (0x865ee0) abort recovery.
+    saved_cfg_before=boot.files.get(m.DATA+'zvc.cfg')
+    saved_sel_before=word(12)
+    title_lit=view+0x8636b0
+    assert read_word(title_lit)==0x0204E0E7
+    for flag_name,flag in (('factor_0x16',inhibit_factor),('setting_0xf9',inhibit_setting)):
+        paint_dashboard()
+        flag[0]=1
+        for row_idx in range(5):
+            calls_before=len(calls);texts_before=len(direct_texts)
+            invoke('lv_before_enter',button,dashboard_rows[row_idx],da)
+            assert word(4)==0,(flag_name,row_idx)
+            assert not any(c[0]==obj+0x41ba04 for c in calls[calls_before:]),(flag_name,row_idx)
+            assert bytes(u.mem_read(rows,19*40))==stock_rows
+            assert read_word(title_lit)==0x0204E0E7
+            assert word(12)==saved_sel_before and boot.files.get(m.DATA+'zvc.cfg')==saved_cfg_before
+            batch=direct_texts[texts_before:]
+            assert (button+0x5470,'当前模式不可用') in batch,(flag_name,row_idx,batch)
+            assert (mock_buttons[row_idx]+0xB60,'当前模式不可用') in batch,(flag_name,row_idx,batch)
+        # Row 6 (常用滤镜) and Pages 2/3 (屏幕色彩/屏幕精调) remain unaffected under inhibit.
+        open_library();press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==1
+        nav_click(3,top_pages[1]);assert read_word(tab+8)==1;press_menu();assert read_word(tab+8)==3 and read_word(tab+0x18)==2
+        flag[0]=0
+        # Clearing the inhibit immediately restores normal View 32 entry and Page 1 heading.
+        texts_before=len(direct_texts)
+        paint_dashboard()
+        assert (button+0x5470,'自定义 LUT') in direct_texts[texts_before:]
+        leaf=dashboard_rows[0];enter();action(13);exit_view()
+    # Defense-in-depth: if ViewCreativeStyle::UserIsBootEnable returns 0 while g_lv.active==1,
+    # the 0x865ee0 hook must clear g_lv.active/names_saved and restore 0xCF8418 + 0x8636B0.
+    view_obj=stack-0x15000
+    for bf,bw in ((1,0),(0,1)):
+        leaf=dashboard_rows[0];enter()
+        assert word(4)==1 and word(24)==word(20) and read_word(title_lit)==0x0204E0DE
+        boot_enable_factor[0]=bf;boot_enable_wrapper[0]=bw;cautions.clear()
+        invoke(view+0x865ee0,view_obj)
+        assert u.reg_read(UC_ARM_REG_R0)==0 and cautions==[(view_obj,0x8125,1)],(bf,bw,cautions)
+        assert word(4)==0 and word(8)==0 and word(24)==0
+        assert bytes(u.mem_read(rows,19*40))==stock_rows and read_word(title_lit)==0x0204E0E7
+        # Subsequent entry works cleanly with zero leaked state.
+        enter();action(13);exit_view()
+    boot_enable_factor[0]=0;boot_enable_wrapper[0]=0;cautions.clear()
+    leaf=dashboard_rows[0];enter()
+    invoke(view+0x865ee0,view_obj)
+    assert u.reg_read(UC_ARM_REG_R0)==1 and not cautions and word(4)==1 and word(24)==word(20)
+    action(13);exit_view()
+    report={'status':'arm_menu_logic_passed','cases':['open native view 32','19 leaf rows','saved cursor','visible row bounds','off','preview switch','save stable look ID','restore native row table','cancel drafts','failed save retains prior selection','native passthrough','active dashboard live values','off-state dashboard guidance','live in-place pack refresh','view32 save error isolation','cold-start notice persists across view32','3-page native top tab','hardware MENU step-back','4-brand slot removal and defaults','MENU auto-commit hot update','custom RGBA4444 icon hook','mode-conflict inhibit pre-check','boot-enable abort state recovery'],
             'lut_dashboard_shortcuts':5,'builtin_pack_cycle':False,'editable_live_library':True,'mixed_sources_preserve_adjustments':True,'noop_apply_spends_no_grid_bank':True,'hot_switch_failure_cases':['begin','load','config','commit','grid_budget'],
             'submenu_native_serials_consecutive':True,'logical_actions_independent_of_row_position':True,
             'native_root_preserved':True,'six_owned_rows':True,'three_page_top_tab':True,
@@ -556,7 +624,8 @@ def test_ui(m,Boot,out):
             'menu_hook_action15_only':True,'inactive_or_foreign_controller_pass_through':True,
             'lcd_submenu_save_cancel_focus_and_unavailable_gate':True,'lcd_rpc_pending_and_original_compare':True,
             'live_dashboard_values':True,'live_inplace_refresh':True,'switch_error_isolated':True,
-            'invalid_dashboard_row_rejected':True,
+            'invalid_dashboard_row_rejected':True,'mode_conflict_inhibit_guarded':True,
+            'boot_enable_abort_recovery_verified':True,
             'native_sdk_calls_simulated':True,'isp_simulated':True,'visual_verified':False,
             'hot_switch_kernel_bridge':'actual compiled ZV-1 ARM hook',
             'preload_sha256':hashlib.sha256((out/'prebuilt/libzvc_preload.so').read_bytes()).hexdigest(),
@@ -633,7 +702,7 @@ def test():
                 return c
             return super().dispatch(call,a,b,c,e)
     m.Boot=Zv1Boot
-    m.GATES=(0x7f4d30,0x7f572c,0x867140,0x865b88,0x864844,0x7f50cc,0x7f40b2,0x9f0cf0,0x9f0d70,0x2dbbd4,0x843dbc,0x8447ac)
+    m.GATES=(0x7f4d30,0x7f572c,0x867140,0x865b88,0x864844,0x7f50cc,0x7f40b2,0x9f0cf0,0x9f0d70,0x2dbbd4,0x843dbc,0x8447ac,0x865ee0)
     m.test_install_paths()
     count=5
     bundle=m.pack_bundle(m.fixture_recipes()[:2])
@@ -667,7 +736,7 @@ def test():
     assert runtime_callback(late,'zvc_runtime_healthy')!=0
     assert struct.unpack_from('<I',late.files[m.DATA+'boot.guard'],12)[0]==1 and not late.stopped
     count+=3
-    for i in range(1,17):
+    for i in range(1,18):
         bad=Zv1Boot(bundle,fail_write=i)
         assert bad.run()!=0 and not bad.stopped and bytes(bad.memory)==m.ORIGINAL,(i,bad.logs)
         assert bytes(bad.libobj_memory)==libobj_orig,(i,bad.logs)
@@ -684,9 +753,10 @@ def test():
         bad=Zv1Boot(bundle);bad.preload_memory[bad.arena+position]=1
         assert bad.run()!=0 and not bad.kmod and not bad.writes
         count+=1
-    bad=Zv1Boot(bundle);bad.memory[0x7f57f8]^=1
-    assert bad.run()!=0 and not bad.writes
-    count+=1
+    for ro_site in (0x7f57f8,0x5bdd48,0x5d1a72):
+        bad=Zv1Boot(bundle);bad.memory[ro_site]^=1
+        assert bad.run()!=0 and not bad.writes
+        count+=1
     for ordinal in (1,2):
         bad=Zv1Boot(bundle,fail_guard=ordinal)
         assert bad.run()!=0 and not bad.stopped and bytes(bad.memory)==m.ORIGINAL

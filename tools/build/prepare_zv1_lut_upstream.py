@@ -130,12 +130,18 @@ __attribute__((visibility("hidden"))) void *memset(void *d,int v,unsigned n) { r
         'static const u8 orig_menu_back[] = {0xbd,0xe8,0xb0,0x40,0xf7,0xf7,0x24,0xb8};\n'
         'static const u8 orig_belt_lo[] = {0x2d,0xe9,0xf0,0x41,0x82,0xb0,0x00,0xf5,0x82,0x54};\n'
         'static const u8 orig_belt_hi[] = {0x2d,0xe9,0xf0,0x41,0x82,0xb0,0x00,0xf5,0x82,0x56};\n'
+        'static const u8 orig_inh_factor[] = {0x80,0xb5,0x00,0xaf,0xbd,0xe8,0x80,0x40};\n'
+        'static const u8 orig_inh_setting[] = {0xb0,0xb5,0x8c,0xb0,0x00,0xaf,0x14,0x46};\n'
+        'static const u8 orig_boot_enable[] = {0xb0,0xb5,0x00,0xaf,0x04,0x46,0xff,0xf7,0xe0,0xff};\n'
         'static const u8 orig_img_lookup[] = {0xb2,0xf1,0xff,0x3f,0xb0,0xb5,0x82,0xb0};\n'
         'static const Gate gates[] = {\n'
         '    {0x7f57f8u,sizeof(orig_menu_refresh),orig_menu_refresh},\n'
         '    {0x2dbbd4u,sizeof(orig_menu_back),orig_menu_back},\n'
         '    {0x843dbcu,sizeof(orig_belt_lo),orig_belt_lo},\n'
-        '    {0x8447acu,sizeof(orig_belt_hi),orig_belt_hi},')
+        '    {0x8447acu,sizeof(orig_belt_hi),orig_belt_hi},\n'
+        '    {0x5bdd48u,sizeof(orig_inh_factor),orig_inh_factor},\n'
+        '    {0x5d1a72u,sizeof(orig_inh_setting),orig_inh_setting},\n'
+        '    {0x865ee0u,sizeof(orig_boot_enable),orig_boot_enable},')
     # The reserved executable bytes belong to the plugin, not Sony's rodata.
     # Keep the original preload constructor source and syscall-only boot chain.
     (src/'zvc_boot/zv1_menu_arena.S').write_text('''.section .text.zv1_menu,"ax",%progbits
@@ -150,8 +156,8 @@ zvc_menu_arena:
 .syntax unified
 .thumb
 .balign 4
-.global zvc_belt_orig_lo, zvc_belt_orig_hi
-.hidden zvc_belt_orig_lo, zvc_belt_orig_hi
+.global zvc_belt_orig_lo, zvc_belt_orig_hi, zvc_boot_enable_orig
+.hidden zvc_belt_orig_lo, zvc_belt_orig_hi, zvc_boot_enable_orig
 .thumb_func
 .type zvc_belt_orig_lo,%function
 zvc_belt_orig_lo:
@@ -166,6 +172,15 @@ zvc_belt_orig_hi:
     sub    sp, #8
     add.w  r6, r0, #4160
     bx     r2
+.thumb_func
+.type zvc_boot_enable_orig,%function
+zvc_boot_enable_orig:
+    push   {r4, r5, r7, lr}
+    add    r7, sp, #0
+    mov    r4, r0
+    mov    r5, r2
+    blx    r1
+    bx     r5
 .section .note.GNU-stack,"",%progbits
 ''',encoding='ascii')
     builder=(src/'zvc_boot/build_boot.py').read_text()
@@ -187,11 +202,11 @@ zvc_belt_orig_hi:
         '         "-Wl,-u,zvc_preload_init", "-Wl,-u,zvc_sd_binding", "-Wl,-u,zvc_sd_enter", "-Wl,-u,zvc_sd_draw", "-Wl,-u,zvc_sd_confirm", "-Wl,-u,zvc_menu_arena",\n'
         '         "-Wl,-u,zvc_system_init", "-Wl,-u,zvc_system_enter", "-Wl,-u,zvc_system_menu_back",\n'
         '         "-Wl,-u,zvc_builtin_switch", "-Wl,-u,zvc_menu_row", "-Wl,-u,zvc_custom_icon",\n'
-        '         "-Wl,-u,zvc_belt_binding", "-Wl,-u,zvc_belt_icon_lo", "-Wl,-u,zvc_belt_icon_hi",\n'
+        '         "-Wl,-u,zvc_belt_binding", "-Wl,-u,zvc_belt_icon_lo", "-Wl,-u,zvc_belt_icon_hi", "-Wl,-u,zvc_boot_enable_guard",\n'
         '         "-Wl,-u,zvc_library_choose", "-Wl,-u,zvc_library_remove", "-Wl,-u,zvc_library_defaults", "-Wl,-u,zvc_library_apply",\n'
         '         "-Wl,-init,zvc_preload_init", "-Wl,-soname,libzvc_preload.so",\n'
         '         "-Wl,--build-id=none", str(OUT / "libzvc_preload.o"), str(OUT / "sd_update.o"), str(OUT / "zv1_menu_arena.o"), "-o", str(preload_so)])')
-    builder=builder.replace('cfg = f"""#pragma once', 'cfg = f"""#pragma once\n#define SYS_INIT_RVA {preload_syms[\'zvc_system_init\']:#x}u\n#define SYS_INIT_SLOT {da_syms[\'hook_fn_system_init\'] - da_link:#x}u\n#define SYS_ENTER_RVA {preload_syms[\'zvc_system_enter\']:#x}u\n#define SYS_ENTER_SLOT {lv_syms[\'lv_fn_system_enter\'] - lv_link:#x}u\n#define ZV1_MENU_BACK_RVA {preload_syms[\'zvc_system_menu_back\']:#x}u\n#define ZV1_CUSTOM_ICON_RVA {preload_syms[\'zvc_custom_icon\']:#x}u\n#define ZV1_BELT_BINDING_RVA {preload_syms[\'zvc_belt_binding\']:#x}u\n#define ZV1_BELT_LO_RVA {preload_syms[\'zvc_belt_icon_lo\'] & ~1:#x}u\n#define ZV1_BELT_HI_RVA {preload_syms[\'zvc_belt_icon_hi\'] & ~1:#x}u\n#define LV_OFF_TRAMP_MENU_BACK {lv_syms[\'lv_tramp_menu_back\'] - lv_link:#x}u\n#define LV_OFF_TRAMP_IMG_LOOKUP {lv_syms[\'lv_tramp_img_lookup\'] - lv_link:#x}u\n#define LV_OFF_FN_MENU_BACK {lv_syms[\'lv_fn_menu_back\'] - lv_link:#x}u\n#define LV_OFF_RES_MENU_BACK {lv_syms[\'lv_resume_menu_back\'] - lv_link:#x}u\n#define LV_OFF_IMG_BIND {lv_syms[\'lv_fn_img_bind\'] - lv_link:#x}u\n#define LV_OFF_IMG_CTOR {lv_syms[\'lv_fn_img_ctor\'] - lv_link:#x}u\n#define LV_OFF_CUSTOM_ICON {lv_syms[\'lv_fn_custom_icon\'] - lv_link:#x}u\n#define LV_OFF_RES_IMG_LOOKUP {lv_syms[\'lv_resume_img_lookup\'] - lv_link:#x}u')
+    builder=builder.replace('cfg = f"""#pragma once', 'cfg = f"""#pragma once\n#define SYS_INIT_RVA {preload_syms[\'zvc_system_init\']:#x}u\n#define SYS_INIT_SLOT {da_syms[\'hook_fn_system_init\'] - da_link:#x}u\n#define SYS_ENTER_RVA {preload_syms[\'zvc_system_enter\']:#x}u\n#define SYS_ENTER_SLOT {lv_syms[\'lv_fn_system_enter\'] - lv_link:#x}u\n#define ZV1_MENU_BACK_RVA {preload_syms[\'zvc_system_menu_back\']:#x}u\n#define ZV1_CUSTOM_ICON_RVA {preload_syms[\'zvc_custom_icon\']:#x}u\n#define ZV1_BELT_BINDING_RVA {preload_syms[\'zvc_belt_binding\']:#x}u\n#define ZV1_BELT_LO_RVA {preload_syms[\'zvc_belt_icon_lo\'] & ~1:#x}u\n#define ZV1_BELT_HI_RVA {preload_syms[\'zvc_belt_icon_hi\'] & ~1:#x}u\n#define ZV1_BOOT_ENABLE_RVA {preload_syms[\'zvc_boot_enable_guard\'] & ~1:#x}u\n#define LV_OFF_TRAMP_MENU_BACK {lv_syms[\'lv_tramp_menu_back\'] - lv_link:#x}u\n#define LV_OFF_TRAMP_IMG_LOOKUP {lv_syms[\'lv_tramp_img_lookup\'] - lv_link:#x}u\n#define LV_OFF_FN_MENU_BACK {lv_syms[\'lv_fn_menu_back\'] - lv_link:#x}u\n#define LV_OFF_RES_MENU_BACK {lv_syms[\'lv_resume_menu_back\'] - lv_link:#x}u\n#define LV_OFF_IMG_BIND {lv_syms[\'lv_fn_img_bind\'] - lv_link:#x}u\n#define LV_OFF_IMG_CTOR {lv_syms[\'lv_fn_img_ctor\'] - lv_link:#x}u\n#define LV_OFF_CUSTOM_ICON {lv_syms[\'lv_fn_custom_icon\'] - lv_link:#x}u\n#define LV_OFF_RES_IMG_LOOKUP {lv_syms[\'lv_resume_img_lookup\'] - lv_link:#x}u')
     builder=builder.replace('<= 6880', '<= 7168')
     boot=boot.replace('LV_SIZE <= 6880u', 'LV_SIZE <= 7168u')
     builder=builder.replace('cfg = f"""#pragma once',
@@ -221,6 +236,7 @@ zvc_belt_orig_hi:
         '        journal_write(fd, preload + ZV1_BELT_BINDING_RVA, (const u8 *)(u32[]){view, lv_base + LV_OFF_G_LV}, 8u) ||\n'
         '        install_jump(fd, view + 0x843dbcu, preload + ZV1_BELT_LO_RVA, sizeof(orig_belt_lo)) ||\n'
         '        install_jump(fd, view + 0x8447acu, preload + ZV1_BELT_HI_RVA, sizeof(orig_belt_hi)) ||\n'
+        '        install_jump(fd, view + 0x865ee0u, preload + ZV1_BOOT_ENABLE_RVA, sizeof(orig_boot_enable)) ||\n'
         '        install_jump(fd, view + 0x2dbbd4u, lv_base + LV_OFF_TRAMP_MENU_BACK, sizeof(orig_menu_back)) ||\n'
         '        install_jump(fd, libobj + 0x806548u, lv_base + LV_OFF_TRAMP_IMG_LOOKUP, sizeof(orig_img_lookup)) ||\n'
         '        install_jump(fd, view + 0x7f4d30u, cave + DA_OFF_HOOK_SET, sizeof(orig_set)) ||')

@@ -29,7 +29,10 @@ GATES = {'root': (0x7F4D30, '044600af51b100f5c23303f52b731960'),
          'menu_refresh': (0x7F57F8, '00f5c23303f52a73b0b504461a7800af'),
          'menu_back': (0x2D2C24, 'b0b582b005460121'),
          'belt_lo': (0x843DBC, '2de9f04182b000f58254'),
-         'belt_hi': (0x8447AC, '2de9f04182b000f58256')}
+         'belt_hi': (0x8447AC, '2de9f04182b000f58256'),
+         'inh_factor': (0x5BDD48, '80b500afbde88040'),
+         'inh_setting': (0x5D1A72, 'b0b58cb000af1446'),
+         'boot_enable': (0x865EE0, 'b0b500af0446fff7e0ff')}
 
 
 def prepare(upstream, old_dir, new_dir, out, qemu):

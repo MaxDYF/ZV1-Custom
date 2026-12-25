@@ -22,6 +22,24 @@ static u32 system_ctx, system_page, system_view_base;
 static u32 edit_param, edit_parent_page, edit_step;
 static int edit_value;
 static uint8_t library_commit_failed;
+static uint8_t lut_mode_blocked;
+
+static int creative_style_inhibited(u32 view_base)
+{
+    if (!view_base)
+        return 0;
+    typedef int (*factor_fn)(u32, int, int, int);
+    typedef int (*inh_fn)(u32, u32, u32);
+    /* Mirrors ViewCreativeStyle::UserIsBootEnable (view + 0x865ee0):
+     *   1) CmnViewInhUtil::isFactorOn(0, 0x16, 3, 1) at view + 0x5bdd49 (SCN / iAuto / non-PSAM)
+     *   2) WrapperSettingUtil::isInhOn(0, 0, 0xf9)   at view + 0x5d1a73 (Picture Effect On, etc.)
+     * Disassembly of ZV-1 2.01 viewUnified2.so confirms neither reads r0 (nor r1 for isInhOn). */
+    if (((factor_fn)(view_base + 0x5bdd49u))(0u, 0x16, 3, 1) != 0)
+        return 1;
+    if (((inh_fn)(view_base + 0x5d1a73u))(0u, 0u, 0xf9u) != 0)
+        return 1;
+    return 0;
+}
 
 static u32 div5_ceil(u32 n)
 {
@@ -179,6 +197,7 @@ static void system_init_impl(u32 ctx)
     }
     library_ready = 0;
     library_commit_failed = 0;
+    lut_mode_blocked = 0;
     clear_cached_buttons();
     sys_attach_top(ctx, 1u);
     lcd_view_valid = 0; /* Root construction never performs file I/O. */
@@ -219,6 +238,8 @@ static const char *brand_name(u32 g)
 static const char *current_heading(u32 ctx, u32 code, char buf[48])
 {
     if (system_page == SYS_TOP) {
+        if (lut_mode_blocked && (!code || code == ZV1_MARKER_LOOK))
+            return "\xe5\xbd\x93\xe5\x89\x8d\xe6\xa8\xa1\xe5\xbc\x8f\xe4\xb8\x8d\xe5\x8f\xaf\xe7\x94\xa8"; /* 当前模式不可用 */
         if (code == ZV1_MARKER_LOOK || code == ZV1_MARKER_STRENGTH ||
             code == ZV1_MARKER_CONTRAST || code == ZV1_MARKER_SATURATION ||
             code == ZV1_MARKER_TONE || code == ZV1_MARKER_PACK)
@@ -296,6 +317,7 @@ static int system_render(u32 button, u32 marker, u32 set_dir)
 {
     if ((marker & 0xffff0000u) != SYS_MARKER)
         return 0;
+    lut_mode_blocked = 0u;
     u32 code = marker - SYS_MARKER;
     const char *title = "", *value = "";
     char text[44], title_text[44];
@@ -482,8 +504,21 @@ static int system_enter_impl(u32 ctx, u32 leaf, u32 menu, u32 view_base)
     MenuNode *node = (MenuNode *)leaf;
     if (system_page == SYS_TOP) {
         for (u32 i = 0; i < 6u; i++) {
-            if (node == lut_rows[i])
+            if (node == lut_rows[i]) {
+                if (i < 5u && creative_style_inhibited(view_base)) {
+                    lut_mode_blocked = 1u;
+                    if (library_set_dir) {
+                        system_refresh_heading(ctx, menu, library_set_dir, 0u);
+                        if (cached_menu_live(ctx, menu, library_set_dir) && row_buttons[i])
+                            ((void (*)(u32, const char *))library_set_dir)(
+                                row_buttons[i] + 0xB60u,
+                                "\xe5\xbd\x93\xe5\x89\x8d\xe6\xa8\xa1\xe5\xbc\x8f\xe4\xb8\x8d\xe5\x8f\xaf\xe7\x94\xa8");
+                    }
+                    return 0;
+                }
+                lut_mode_blocked = 0u;
                 return -(int)i - 2;
+            }
         }
     }
     u32 code = 0;
