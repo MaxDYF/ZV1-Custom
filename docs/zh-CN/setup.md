@@ -37,7 +37,7 @@ uv run python tools/doctor.py
 ### 路线 A：纯 Windows 原生（免 WSL，推荐给不想装 WSL 的用户）
 
 - **仅安装 5GHz Wi-Fi**：只需安装官方 Windows 版 **Arm GNU Toolchain**（`arm-none-eabi`），将 `bin` 目录加入 `PATH`（或设置环境变量 `ZVC_ARM_TOOLCHAIN`），使 `arm-none-eabi-gcc` 在 PowerShell 中可直接调用即可。
-- **安装自定义 LUT + 屏幕校色**：除上述 **Arm GNU Toolchain** 外，还需一个原生 Windows `gcc`（例如 MSYS2 MinGW64 或 WinLibs，加入 `PATH` 或设 `ZVC_HOST_GCC`）用于编译两项纯 C11 宿主机单元测试，以及 Windows 版匹配 QEMU（见第 4 节）。
+- **安装自定义 LUT + 屏幕校色**：除上述 **Arm GNU Toolchain** 外，还需一个原生 Windows `gcc`（例如 MSYS2 UCRT64 或 WinLibs，加入 `PATH` 或设 `ZVC_HOST_GCC`）用于编译两项纯 C11 宿主机单元测试，以及 Windows 版匹配 QEMU（见第 4 节）。
 
 ### 路线 B：Linux 或 Windows + WSL Ubuntu
 
@@ -140,17 +140,15 @@ pwsh -File scripts/restore_camera_drivers.ps1
 > [!IMPORTANT]
 > 安装 **LUT 必须通过原厂加载器 QEMU 验证**，不能用 Unicorn 逻辑测试替代；也不能使用普通上游缺少 `cxd90045` 的 QEMU。
 
-获取匹配 QEMU（带 `cxd90045`）有三种方式（任选其一）：
+通过以下任一方式自行构建匹配 QEMU（带 `cxd90045`；本仓库**不在 GitHub Releases 分发预编译 QEMU 可执行文件**，避免再分发第三方 GPL/LGPL 运行时 DLL）：
 
-1. **方式 1：使用预编译 Release 包（免编译）**  
-   仓库通过 `.github/workflows/build-qemu.yml` 提供 Windows x64 与 Linux x86_64 的合规构建（附带 GPL-2.0 对应源码 `zv1-qemu-patched-source.tar.gz`、DLL 许可及 `SHA256SUMS.txt`）。下载解压到 `work/qemu-bin/` 后核对校验和即可直接传入 `--qemu`。
-2. **方式 2：纯 Windows 下通过 MSYS2 MinGW64 一键构建（免 WSL）**  
+1. **方式 1：纯 Windows 下通过 MSYS2 UCRT64 一键构建（免 WSL）**  
    安装 [MSYS2](https://www.msys2.org/)（默认 `C:\msys64`）后，在 PowerShell 7 运行：
    ```powershell
    pwsh -File tools/build/build_qemu_windows_msys2.ps1
    ```
-   脚本会自动安装 MinGW64 依赖、打补丁编译并把 `qemu-system-arm.exe` 及全部运行时 DLL 收集到 `work/qemu-bin/`（无需再传 `--qemu-bin-dir`）。
-3. **方式 3：Linux 或 WSL 从源码构建**  
+   脚本会自动安装 MSYS2 `UCRT64` 依赖（`mingw-w64-ucrt-x86_64-*`）、打补丁编译并把 `qemu-system-arm.exe` 及本地运行时 DLL 收集到 `work/qemu-bin/`（无需再传 `--qemu-bin-dir`）。
+2. **方式 2：Linux 或 WSL 从源码构建**  
    仓库在 `vendor/qemu/` 提供固定 QEMU 上游提交、平台补丁与修改板级源（GPL-2.0）。在 **Linux 或 WSL** 从仓库根目录执行：
 
 ```sh
@@ -158,6 +156,9 @@ sh tools/build/build_qemu.sh
 ```
 
 生成 `work/qemu/build/arm-softmmu/qemu-system-arm`。
+
+3. **方式 3：在个人 Fork 中通过 GitHub Actions 手动自建（可选）**  
+   如不愿在本地安装 MSYS2，可先 Fork 本仓库，再在 GitHub 页面手动触发 `.github/workflows/build-qemu.yml`（`Actions → Build CXD90045 QEMU → Run workflow`）生成自用的 Windows x64（`UCRT64`）或 Linux x86_64 构建产物，下载解压至 `work/qemu-bin/`。
 
 > [!WARNING]
 > **Windows 与 WSL 路径边界**  

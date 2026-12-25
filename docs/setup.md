@@ -37,7 +37,7 @@ uv run python tools/doctor.py
 ### Path A: Pure Windows Native (No WSL, Recommended for Non-WSL Users)
 
 - **5GHz Wi-Fi only**: Install the official Windows **Arm GNU Toolchain** (`arm-none-eabi`) and add its `bin` directory to `PATH` (or set `ZVC_ARM_TOOLCHAIN`) so `arm-none-eabi-gcc` is directly callable in PowerShell.
-- **Custom LUT + LCD Calibration**: In addition to **Arm GNU Toolchain**, you need a native Windows `gcc` (e.g., MSYS2 MinGW64 or WinLibs, in `PATH` or `ZVC_HOST_GCC`) to compile two pure C11 host unit tests, plus a Windows build of the matching QEMU (see Section 4).
+- **Custom LUT + LCD Calibration**: In addition to **Arm GNU Toolchain**, you need a native Windows `gcc` (e.g., MSYS2 UCRT64 or WinLibs, in `PATH` or `ZVC_HOST_GCC`) to compile two pure C11 host unit tests, plus a Windows build of the matching QEMU (see Section 4).
 
 ### Path B: Linux or Windows + WSL Ubuntu
 
@@ -140,17 +140,15 @@ Require exit code `0`, and confirm the driver returns to `USBSTOR / usbstor.inf`
 > [!IMPORTANT]
 > **LUT installation strictly requires passing the native-loader QEMU gate**; Unicorn logic tests cannot replace it, and standard upstream QEMU lacking `cxd90045` support will not work.
 
-Obtain the matching QEMU (`cxd90045`-enabled) via any of three methods:
+Build the matching QEMU (`cxd90045`-enabled) via any of three methods (this repository does **not** publish prebuilt QEMU executables in GitHub Releases to avoid redistributing third-party GPL/LGPL runtime DLLs):
 
-1. **Method 1: Prebuilt Release Archive (No Build Required)**  
-   `.github/workflows/build-qemu.yml` provides compliant builds for Windows x64 and Linux x86_64 (bundled with GPL-2.0 source tarball `zv1-qemu-patched-source.tar.gz`, DLL licenses, and `SHA256SUMS.txt`). Extract to `work/qemu-bin/`, verify checksums, and pass to `--qemu`.
-2. **Method 2: Pure Windows Build via MSYS2 MinGW64 (No WSL)**  
+1. **Method 1: Pure Windows Build via MSYS2 UCRT64 (No WSL)**  
    Install [MSYS2](https://www.msys2.org/) (default `C:\msys64`) and run in PowerShell 7:
    ```powershell
    pwsh -File tools/build/build_qemu_windows_msys2.ps1
    ```
-   This installs MinGW64 dependencies, patches and compiles QEMU, and bundles `qemu-system-arm.exe` plus all runtime DLLs into `work/qemu-bin/` (no `--qemu-bin-dir` needed).
-3. **Method 3: Build from Source on Linux or WSL**  
+   This installs MSYS2 `UCRT64` dependencies (`mingw-w64-ucrt-x86_64-*`), patches and compiles QEMU, and bundles `qemu-system-arm.exe` plus its local runtime DLLs into `work/qemu-bin/` (no `--qemu-bin-dir` needed).
+2. **Method 2: Build from Source on Linux or WSL**  
    `vendor/qemu/` provides the pinned upstream commit, platform patches, and board sources (GPL-2.0). Run from the repo root in **Linux or WSL**:
 
 ```sh
@@ -158,6 +156,9 @@ sh tools/build/build_qemu.sh
 ```
 
 This produces `work/qemu/build/arm-softmmu/qemu-system-arm`.
+
+3. **Method 3: Personal Cloud Build via GitHub Actions (`workflow_dispatch`, Optional)**  
+   If you prefer not to install MSYS2 locally, fork this repository and manually run `.github/workflows/build-qemu.yml` (`Actions → Build CXD90045 QEMU → Run workflow`) to produce Windows x64 (`UCRT64`) and Linux x86_64 workflow artifacts for your own use, then extract to `work/qemu-bin/`.
 
 > [!WARNING]
 > **Windows vs WSL Path Boundaries**  

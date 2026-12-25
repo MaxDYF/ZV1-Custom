@@ -42,7 +42,7 @@
 | **磁盘空间** | 至少 **12 GiB** 可用空间（含源码构建与完整双备份约 4+ GiB 余量） |
 | **自备官方固件** | 合法持有的 ZV-1 2.01 官方固件 DAT（例如 `FirmwareData_ZV1V201.DAT`） |
 | **Windows USB 驱动工具** | **Windows 实机操作前必配**：免编译可到 [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) 下载官方签名版 `zadig-2.8.exe` 手动切换 `libusb-win32`（用完在设备管理器卸载恢复 `USBSTOR`）；如需自动化脚本，需从 `pbatard/libwdi` + 开源 `libusb-win32` 源码编译含 `libusb0` 资源的 `wdi-simple.exe` 放至 `tools/wdi/x64/wdi-simple.exe` 并在**管理员 PowerShell 7** 运行（Linux 无需） |
-| **原厂加载器 QEMU** | 安装 LUT 必须使用带 `cxd90045` 的匹配 QEMU：可从 GitHub Releases 下载预编译包（附 GPL-2.0 对应源码），或在纯 Windows 用 `tools/build/build_qemu_windows_msys2.ps1` / 在 Linux·WSL 用 `tools/build/build_qemu.sh` 构建（见 [QEMU 准备](docs/zh-CN/setup.md#4-原厂加载器-qemu仅安装-wi-fi-不需要)） |
+| **原厂加载器 QEMU** | 安装 LUT 必须使用带 `cxd90045` 的匹配 QEMU：在纯 Windows 用 `tools/build/build_qemu_windows_msys2.ps1`（MSYS2 UCRT64）或在 Linux·WSL 用 `tools/build/build_qemu.sh` 本地构建，也可在个人 Fork 中手动触发 `.github/workflows/build-qemu.yml` 自建（不在 GitHub Releases 分发预编译二进制，见 [QEMU 准备](docs/zh-CN/setup.md#4-原厂加载器-qemu仅安装-wi-fi-不需要)） |
 
 ---
 

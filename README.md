@@ -41,7 +41,7 @@ Standalone source repository for custom LUT profiles, LCD screen color calibrati
 | **Disk Space** | At least **12 GiB** free space (including source builds and double backups with 4+ GiB headroom) |
 | **Owner-Supplied Official Firmware** | Legally obtained ZV-1 2.01 official firmware DAT (e.g., `FirmwareData_ZV1V201.DAT`) |
 | **Windows USB Driver Tool** | **Required before Windows hardware operations**: for a build-free manual option, download the signed `zadig-2.8.exe` from [pbatard/libwdi Releases](https://github.com/pbatard/libwdi/releases) to switch `libusb-win32` (uninstall via Device Manager afterward to restore `USBSTOR`); for scripted switching, build `wdi-simple.exe` with `libusb0` resources from `pbatard/libwdi` + `libusb-win32` sources, place it at `tools/wdi/x64/wdi-simple.exe`, and run in an **elevated (Administrator) PowerShell 7** (not needed on Linux) |
-| **Native Loader QEMU** | Required for LUT installation (must include `cxd90045` support): download prebuilt binaries from GitHub Releases (with GPL-2.0 source tarball), or build via `tools/build/build_qemu_windows_msys2.ps1` on pure Windows / `tools/build/build_qemu.sh` on Linux/WSL (see [QEMU Setup](docs/setup.md#4-native-loader-qemu-not-needed-for-wi-fi-only)) |
+| **Native Loader QEMU** | Required for LUT installation (must include `cxd90045` support): build locally via `tools/build/build_qemu_windows_msys2.ps1` (MSYS2 UCRT64 on pure Windows) or `tools/build/build_qemu.sh` (Linux/WSL), or trigger `.github/workflows/build-qemu.yml` manually on a personal fork (no prebuilt binaries are distributed in GitHub Releases; see [QEMU Setup](docs/setup.md#4-native-loader-qemu-not-needed-for-wi-fi-only)) |
 
 ---
 
