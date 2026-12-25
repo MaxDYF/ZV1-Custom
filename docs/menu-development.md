@@ -7,7 +7,7 @@
 > [!NOTE]
 > **Scope & Verification Boundaries**  
 > This page documents the Sony ZV-1 (`2.01`) 7th-tab **4-page native menu**, **dual-style custom Sony-aligned icons (top bar `Mutsumi`/`Normal` + View 32 left-belt badges)**, **hardware `MENU` hierarchical step-back**, **26-look 4-brand deduplicated slot library**, **dual-step LCD calibrator**, and `src/enhancements/` integration status.  
-> All UI interactions, ELF constraints, and 12-screen full-size (`640×480`) QEMU GPE raster/texture simulations passed; the 2026-12-05 network suspend fix was flashed in a controlled session and confirmed resolved by the owner ("问题修复了。"; see [Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md) and [Records Archive](records/README.md)). Instrumented LCD color accuracy, external output isolation, and long-term stability are not established by these checks.
+> All UI interactions, ELF constraints, and 12-screen full-size (`640×480`) QEMU GPE raster/texture simulations passed; the 2026-12-25 build (4-page Tab 7, default `Mutsumi` / live-switchable `Normal` top-bar icon, Issue #7 View 32 mode-conflict guard) completed a controlled upgrade on the owner's `ORIGINAL` (`1864 / 4 / 4 MiB`) ZV-1 2.01 body and was confirmed normal ("完全正常！"; see [2026-12-25 Upgrade Record (in Chinese)](records/2026-12-25-hardware-upgrade.md), [2026-12-05 Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md), and [Records Archive](records/README.md)). Instrumented LCD color accuracy, external output isolation, and long-term stability are not established by these checks.
 
 ---
 

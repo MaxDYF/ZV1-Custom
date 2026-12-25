@@ -9,6 +9,7 @@
 | Symptom | Immediate Stop Action | Primary Triage & Handling |
 | --- | --- | --- |
 | **USB disconnect / Request timeout / Abnormal exit code** | **Never auto-retry**; do not blindly power off | Preserve logs and request files, read back current state first, restore drivers if needed |
+| **Repeated `Pipe error` / `ERROR_GEN_FAILURE` during `/dev/nflasha` backup (often exact offset `0x025B8000` / `39,550,976` B)** | Stop retries; restore drivers; power-cycle camera if `Terminal control not acknowledged` | Marginal Micro-USB cable failing USB 2.0 HS NRZI DC-bias packet `0x025B9C00` (`c0 ef` × 620 in `/system/av-cam.bin`, even if normal MSC copy works). Switch to a short, well-shielded direct USB-A → Micro-USB data cable on a direct motherboard port (no hub/adapter) and use a fresh session directory |
 | **Exit code 2 / Not connected** | Do not overwrite an existing backup directory | Check MSC (`0C1A`) / service (`0336`) PID and driver; reconnect with a fresh output directory |
 | **`Unexpected block geometry` or partition start mismatch** | Stop; never widen allowed sizes | Compare against the [layout table](install-wifi.md#storage). If older tools hit `1888 / 2 / 2 MiB`, preserve old records and switch to updated tools (`ALT_1888`). If updated tools still reject, keep evidence and never guess missing starts. |
 | **`ALT_1888` / `storage_warning`** | Review warning before continuing writes | `1888 / 2 / 2 MiB` passed offline & ZV-1 2.01 kernel `emmc.ko` QEMU checks and may proceed once all 16 partition starts/sizes and double backups pass, but has not been hardware-verified by maintainers—ensure stable power, keep full double backups, and stop on any mismatch. |
@@ -29,6 +30,7 @@
 
 - **Module / library import failure**: Check pinned commits, `uv.lock`, and `tools/doctor.py`; never bypass firmware fingerprints.
 - **USB disconnected / exit code 2**: Check MSC/service PID and driver; switch only the matching PID and use a fresh output directory on reconnect.
+- **USB 2.0 HS cable drops during raw backup (`Pipe error` / `ERROR_GEN_FAILURE`, especially at `0x025B8000`)**: Do not assume a cable is healthy merely because MSC photo copying succeeds. Replace with a short, shielded direct USB-A to Micro-USB data cable plugged directly into a motherboard port (no external hub or USB-C adapter), and if the failed run ended with `Terminal control not acknowledged`, unplug and power-cycle the camera once to reset `usbg_sen` before retrying in a fresh directory.
 - **Double-backup mismatch**: Explain strictly via FAT contents; abort on anything outside `/.etools`. Two live snapshots do not guarantee an atomic mirror.
 - **Wi-Fi write failure**: Check full library hash, properties, and `/usr` read-only status; never repeat `apply` on unknown state. See [Wi-Fi Guide Section 6](install-wifi.md#6-rollback) for rollback.
 - **WBI already invalid**: Never re-run WBI invalidation. Keep the body's original backup and confirm only the first 512 bytes changed.

@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-05",
+  "date": "2026-12-25",
   "camera_accessed": true,
   "firmware_in_release": false,
   "default_bundle_sha256": "abf3ed6a4b7782c868f46ff52cedcae5fd1e7b3ec52614d0a990158c29f96c3a",
@@ -16,7 +16,7 @@
     "read_only_diagnostic_match_mismatch_and_missing_symbol",
     "control_real_arm_bundle_crc_index_apply_and_off"
   ],
-  "lut_loader_scenarios": 46,
+  "lut_loader_scenarios": 50,
   "lut_menu_cases": [
     "open native view 32",
     "19 leaf rows",
@@ -34,11 +34,14 @@
     "live in-place pack refresh",
     "view32 save error isolation",
     "cold-start notice persists across view32",
-    "3-page native top tab",
+    "4-page native top tab",
+    "live dual Tab 7 icon toggle (Mutsumi/Normal)",
     "hardware MENU step-back",
     "4-brand slot removal and defaults",
     "MENU auto-commit hot update",
-    "custom RGBA4444 icon hook"
+    "custom RGBA4444 icon hook",
+    "mode-conflict inhibit pre-check",
+    "boot-enable abort state recovery"
   ],
   "native_loader": {
     "status": "native_loader_qemu_passed",
@@ -54,45 +57,69 @@
       "CHECK_COMPLETE": true
     },
     "qemu_exit_code": 0,
-    "preload_sha256": "cc8e1532dbc4421dc3d25ce31cda291772a9e1c08c01ac100d754915901830cc",
+    "preload_sha256": "41f5e9cb8cbf32d63fd16bbc8f8a89b2ba308e1bfeb2e1d0116a403f8e4f5bac",
     "scope": "Sony ld-2.11.2 + original BusyBox, unchanged upstream preload, disabled/guarded static boot; no native camera application or kernel module",
     "camera_written": false
   },
   "lcd_service_qemu_passed": true,
   "lut_library_qemu_passed": true,
+  "upgrade_offline_cases": 19,
   "qemu_ui_preview_frames": 345,
   "wifi_menu_cases": 259,
   "wifi_gate_cases": 4,
   "wifi_arm_helper_cases": 16,
   "wifi_transaction_cases": 6,
+  "storage_profiles": {
+    "ORIGINAL": {
+      "layout_mib": "1864/4/4",
+      "offline_emulation_passed": true,
+      "qemu_kernel_emmc_passed": true,
+      "hardware_verified": true
+    },
+    "ALT_1888": {
+      "layout_mib": "1888/2/2",
+      "offline_emulation_passed": true,
+      "qemu_kernel_emmc_passed": true,
+      "hardware_verified": false
+    }
+  },
   "scope_limits": [
-    "Owner confirms the reported issue resolved on this camera; no exact cycle count or itemized acceptance results supplied",
+    "Owner confirmed normal operation after the 2026-12-25 controlled upgrade on an ORIGINAL (1864/4/4 MiB) ZV-1 2.01 body; individual checklist items and multi-cycle power-cycle counts were not separately itemized",
+    "ALT_1888 (1888/2/2 MiB) eMMC layout passed offline full-capacity emulation and Sony ZV-1 2.01 kernel + emmc.ko QEMU tests, but has not yet been verified on physical hardware by maintainers",
     "QEMU exercises factory network unmount code with real Linux syscalls; message IPC and VPH are adapted fixtures, not full Sony power hardware",
     "MTF2 full-screen touch navigation remains unported",
-    "Long-term stability, instrumented LCD colour accuracy and external-output isolation are not established by this owner report",
+    "Video recording stability, long-term stability, instrumented LCD colour accuracy, and external-output isolation are not established by this owner report",
     "Standalone WBI/rollback/disable wrappers remain distinct from the controlled scripts used in this installation",
     "Historical failure records remain valid for their earlier packages"
   ],
   "network_suspend_repair": {
-    "status": "offline_network_suspend_fix_verified",
-    "boot_sha256": "b47dca39c743feb6359bb22704312deac81bd69878acf3c6ef170595a5f94216",
-    "preload_sha256": "cc8e1532dbc4421dc3d25ce31cda291772a9e1c08c01ac100d754915901830cc",
+    "status": "lcd_native_network_suspend_passed",
+    "boot_sha256": "425ec53da6b448df4da10f973d44b2dd1d1392c65748a576f6cb742bf493935d",
+    "preload_sha256": "41f5e9cb8cbf32d63fd16bbc8f8a89b2ba308e1bfeb2e1d0116a403f8e4f5bac",
     "native_unmount_cycles": {
       "off": 20,
       "on": 20
     },
-    "native_ui_keys": 199,
-    "functional_ram_checkpoints": 20,
     "full_power_cycle_emulated": false
   },
   "hardware_feedback": {
-    "date": "2026-12-05",
-    "status": "owner_confirmed_issue_resolved",
-    "owner_statement": "问题修复了。",
+    "date": "2026-12-25",
+    "status": "owner_confirmed_upgrade_normal",
+    "storage_profile": "ORIGINAL",
+    "upgraded_from_generation": "2026-12-05",
+    "owner_statement": "完全正常！",
+    "installed_executables_sha256": {
+      "libzvc_preload.so": "41f5e9cb8cbf32d63fd16bbc8f8a89b2ba308e1bfeb2e1d0116a403f8e4f5bac",
+      "style_menu.bin": "84a955e159f47176c93d2916daa489af8ceb34f23b590adf56adbf72c6973ac0",
+      "lut_view.bin": "deafbe7e34eab2b823ac1fd06d06c987377ffa59ee1cc4b1336c61d72aae0dd0",
+      "zvc_boot.elf": "425ec53da6b448df4da10f973d44b2dd1d1392c65748a576f6cb742bf493935d",
+      "zvc_fl4.ko": "6b111b11f998fb1dd1158bd78c9cdd985ab34ebf07d4f5b31136de12e8c0f44a"
+    },
     "files_readback_verified": true,
     "user_lut_and_configuration_preserved": true,
+    "wifi_5ghz_preserved_read_only": true,
+    "wbi_already_invalid_untouched": true,
     "usb_driver_restored": true,
-    "power_cycle_count": null,
     "individual_checklist_separately_reported": false
   }
 }

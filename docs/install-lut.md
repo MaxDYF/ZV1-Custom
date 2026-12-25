@@ -138,7 +138,7 @@ uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root .
 
 ### 5.2 Full Upgrade from Legacy LUT + Project 5GHz Wi-Fi
 
-This path accepts only the five legacy executable hashes pinned in `tools/flash/zv1_upgrade.py` paired with the known 5GHz library and `54 / 01 / 02 / 16` properties; unknown or mixed states are rejected. Wi-Fi is verified read-only; upgrades never touch Wi-Fi or valid WBI.
+This path accepts only the pinned prior executable generations in `tools/flash/zv1_upgrade.py` (original 2.01, menu/LCD, and 2026-12-05 network-suspend-fix builds) paired with the known 5GHz library and `54 / 01 / 02 / 16` properties; unknown or mixed states are rejected. Wi-Fi is verified read-only; upgrades never touch Wi-Fi or valid WBI.
 
 1. Run read-only inspection to capture the live 6 files, configs, and `preload`; bind the old build to the native-loader-QEMU-verified new bundle using `prepare_zv1_upgrade.py --inspection <result.json> --output <new-review.json>`. Run `tools/build/test_upgrade.py` first—the upgrade path verifies its report and script hashes.
 2. Start the shared backup session explicitly with `--installed-wifi-read-only` (e.g. `preflight.py preflight-second --installed-wifi-read-only`). It still allows only `inspect / snapshots / backup / close`; default fresh-install gates continue to require stock Wi-Fi. Preserve any failed output directory and use a fresh one.

@@ -17,7 +17,12 @@ from read_only_state import FACTORY, INSTALLED, FACTORY_SHA, INSTALLED_SHA, veri
 from backup_integrity import verify_copies
 from camera_install import FILES, DISABLED, PRELOAD, DEVICE_DIR, CameraError, UnknownResult
 from install import install
-from zv1_upgrade import MENU_V1_EXECUTABLES, MENU_PERFORMANCE_EXECUTABLES, MENU_LIFECYCLE_EXECUTABLES
+from zv1_upgrade import (
+    MENU_V1_EXECUTABLES,
+    MENU_PERFORMANCE_EXECUTABLES,
+    MENU_LIFECYCLE_EXECUTABLES,
+    MENU_NETWORK_FIX_EXECUTABLES,
+)
 import importlib.util
 spec=importlib.util.spec_from_file_location('upstream_upgrade_fixture',ROOT/'vendor/custom-lut/tools/test_install.py')
 fixture=importlib.util.module_from_spec(spec);spec.loader.exec_module(fixture)
@@ -77,6 +82,15 @@ class UpgradeTest(unittest.TestCase):
         for name in ('zvc_boot.elf','libzvc_preload.so','lut_view.bin'):
             mixed=copy.deepcopy(p)
             mixed['previous_files']['/setting/zvc/'+name]['sha256']=MENU_PERFORMANCE_EXECUTABLES[name]
+            with self.subTest(name=name),self.assertRaises(ValueError):validate(mixed,TARGET)
+    def test_network_fix_upgrade_requires_exact_complete_generation(self):
+        p=policy()
+        for name,digest in MENU_NETWORK_FIX_EXECUTABLES.items():
+            p['previous_files']['/setting/zvc/'+name]['sha256']=digest
+        validate(p,TARGET)
+        for name in ('zvc_boot.elf','libzvc_preload.so'):
+            mixed=copy.deepcopy(p)
+            mixed['previous_files']['/setting/zvc/'+name]['sha256']=MENU_LIFECYCLE_EXECUTABLES[name]
             with self.subTest(name=name),self.assertRaises(ValueError):validate(mixed,TARGET)
     def test_readback_detects_every_file_change(self):
         c=self.camera();review={'previous_files':{p:{'bytes':len(b),'sha256':sha(b)} for p,b in c.files.items() if p!=DISABLED}}

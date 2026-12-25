@@ -6,7 +6,7 @@
 
 > [!NOTE]
 > **Implementation & Verification Boundaries**  
-> LCD screen calibration is integrated into the 6-file plugin following the `ZVE10-Plugin` lifecycle (background load at boot, factory baseline capture, source template sync, mode-switch tracking, compare-original, and restore on disable; disabled by default). All UI interactions and icons passed offline ARM/QEMU and 50 loader scenarios; the 2026-12-05 network suspend fix was written to hardware in a controlled session and confirmed resolved by the owner ("问题修复了。"; details in [Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md) and [Records Archive](records/README.md)). Offline builds and emulation do not replace instrumented LCD colorimetry.
+> LCD screen calibration is integrated into the 6-file plugin following the `ZVE10-Plugin` lifecycle (background load at boot, factory baseline capture, source template sync, mode-switch tracking, compare-original, and restore on disable; disabled by default). All UI interactions and icons passed offline ARM/QEMU and 50 loader scenarios; the 2026-12-25 build (4-page Tab 7, live `Mutsumi`/`Normal` icon toggle, Issue #7 mode-conflict guard) completed a controlled upgrade on the owner's `ORIGINAL` ZV-1 2.01 body and was confirmed normal ("完全正常！"; details in [2026-12-25 Upgrade Record (in Chinese)](records/2026-12-25-hardware-upgrade.md) and [Records Archive](records/README.md)). Offline builds and emulation do not replace instrumented LCD colorimetry.
 
 ---
 

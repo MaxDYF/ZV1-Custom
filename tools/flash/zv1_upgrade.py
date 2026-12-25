@@ -34,7 +34,21 @@ MENU_LIFECYCLE_EXECUTABLES = {
     'style_menu.bin': 'fb7a347ef93ada5833ec5f1bf78cad7d1137be8fd2fba845a41c08b32855f471',
     'lut_view.bin': 'deafbe7e34eab2b823ac1fd06d06c987377ffa59ee1cc4b1336c61d72aae0dd0',
 }
-KNOWN_GENERATIONS = (KNOWN_EXECUTABLES, MENU_V1_EXECUTABLES, MENU_PERFORMANCE_EXECUTABLES, MENU_LIFECYCLE_EXECUTABLES)
+# Exact network-suspend repair generation read back on the camera on 2026-12-05.
+MENU_NETWORK_FIX_EXECUTABLES = {
+    'zvc_boot.elf': 'b47dca39c743feb6359bb22704312deac81bd69878acf3c6ef170595a5f94216',
+    'libzvc_preload.so': 'cc8e1532dbc4421dc3d25ce31cda291772a9e1c08c01ac100d754915901830cc',
+    'zvc_fl4.ko': '6b111b11f998fb1dd1158bd78c9cdd985ab34ebf07d4f5b31136de12e8c0f44a',
+    'style_menu.bin': 'fb7a347ef93ada5833ec5f1bf78cad7d1137be8fd2fba845a41c08b32855f471',
+    'lut_view.bin': 'deafbe7e34eab2b823ac1fd06d06c987377ffa59ee1cc4b1336c61d72aae0dd0',
+}
+KNOWN_GENERATIONS = (
+    KNOWN_EXECUTABLES,
+    MENU_V1_EXECUTABLES,
+    MENU_PERFORMANCE_EXECUTABLES,
+    MENU_LIFECYCLE_EXECUTABLES,
+    MENU_NETWORK_FIX_EXECUTABLES,
+)
 PROTECTED = ('/etc/ld.so.preload', '/setting/zvc/zvc.cfg', '/setting/zvc/zve10_looks.bin', '/setting/zvc/lcd.cfg')
 PRELOAD = b'/setting/zvc/libzvc_preload.so'
 WIFI = {'0x1070316': '54', '0x1071c54': '01', '0xa5000b': '02', '0xa5000c': '16'}

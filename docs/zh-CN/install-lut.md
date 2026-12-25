@@ -138,7 +138,7 @@ uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root .
 
 ### 5.2 已装旧版 LUT 与本项目 5GHz 的整包升级
 
-此入口只接受 `tools/flash/zv1_upgrade.py` 固定的五个旧执行文件哈希，以及已知 5GHz 库和 `54 / 01 / 02 / 16` 属性组合；不把未知或混合状态视作可升级。Wi-Fi 只读核对，升级不修改 Wi-Fi 或有效 WBI。
+此入口只接受 `tools/flash/zv1_upgrade.py` 固定的已知旧代际可执行文件哈希集合（含早期 2.01、菜单/校色版及 2026-12-05 网络休眠修复版），以及已知 5GHz 库和 `54 / 01 / 02 / 16` 属性组合；不把未知或混合状态视作可升级。Wi-Fi 只读核对，升级不修改 Wi-Fi 或有效 WBI。
 
 1. 完成只读安装清单采集，保存实际六文件、配置及 `preload`；用 `prepare_zv1_upgrade.py --inspection <result.json> --output <new-review.json>` 绑定旧版本与经过原厂加载器 QEMU 验证的新包。先运行 `tools/build/test_upgrade.py`，升级入口会校验测试报告与脚本哈希。
 2. 共用备份会话明确增加 `--installed-wifi-read-only`，例如 `preflight.py preflight-second --installed-wifi-read-only`。它仍只有 `inspect / snapshots / backup / close` 四种只读动作，默认首次安装门禁仍要求原厂 Wi-Fi。旧的失败目录先完整保留，再使用全新目录。

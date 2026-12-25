@@ -6,8 +6,8 @@
 
 > [!WARNING]
 > **Verified Boundaries & Honest Statement**  
-> - **Owner Body Historical Checks**: On 2026-11-28, the Custom LUT 7th tab appeared after cold start and live-view/JPEG imaging passed; on 2026-11-29, native 2.4/5GHz menu, smartphone connection, and photo transfer passed; on 2026-12-05, the network-suspend fix completed readback and driver restoration and the owner confirmed "问题修复了。" (issue resolved).
-> - **Unverified Items**: Video recording stability, Wi-Fi throughput, router association, long-term stability, and instrumented LCD color accuracy remain incompletely verified; SD import popup and MTF2 touch are not ported to ZV-1; the newly wrapped standalone WBI write, combined rollback, and LUT disable scripts have not yet been executed on live hardware (see [verification.json](verification.json)).
+> - **Owner Body Historical Checks**: On 2026-11-28, the Custom LUT 7th tab appeared after cold start and live-view/JPEG imaging passed; on 2026-11-29, native 2.4/5GHz menu, smartphone connection, and photo transfer passed; on 2026-12-05, the network-suspend fix completed readback and driver restoration and the owner confirmed "问题修复了。" (issue resolved); on 2026-12-25, the controlled upgrade to the 4-page Tab 7 / `Mutsumi`–`Normal` live icon switcher / Issue #7 mode-conflict guard build completed readback, user-file preservation, and `USBSTOR` restoration on `ORIGINAL` (`1864 / 4 / 4 MiB`), and the owner confirmed "完全正常！" (everything normal).
+> - **Unverified Items**: `ALT_1888` (`1888 / 2 / 2 MiB`) eMMC layout (offline & ZV-1 2.01 kernel `emmc.ko` QEMU-verified only), video recording stability, Wi-Fi throughput, router association, long-term stability, and instrumented LCD color accuracy remain incompletely verified; SD import popup and MTF2 touch are not ported to ZV-1; the newly wrapped standalone WBI write, combined rollback, and LUT disable scripts have not yet been executed on live hardware (see [verification.json](verification.json)).
 > - **Gating Rule**: Success on one camera body never authorizes gate-free one-click distribution for arbitrary units; **stop immediately on any mismatch in version, hash, original bytes, or backup verification**.
 
 ## Custom LUT
@@ -19,6 +19,10 @@ ZV-1 registers `ViewCreativeStyleToInstance` at **32** (33 is White Balance, unl
 An early custom `dlopen` preload caused BusyBox `PC=0` crashes. File readback alone does not prove boot-chain safety, and a dropped command does not prove startup entries were not written. Passing builds go through full-system QEMU with Sony's loader + BusyBox, on-camera RAM validation of the exact entry library, and finally global `preload`. Retired failing loaders are excluded from build entrypoints.
 
 2026-11-28: In RAM testing, OFF, enabling Classic Chrome, saving a JPEG, and returning to OFF all succeeded; subsequent cold start showed the 7th "Custom" tab. Exposure and auto-WB vary between shots, so this does not claim exact brand color reproduction. This repository collects final adapted recipes requested by the owner without distributing commercial source LUTs, DCPs, reference photos, or training TIFFs; see [Adapted LUT Catalog](../looks/README.md) for quality tiers and provenance.
+
+## 2026-12-25 4-Page Menu, Dual-Style Tab 7 Icon & Mode-Conflict Guard Upgrade
+
+Upgraded the owner's `ORIGINAL` (`1864 / 4 / 4 MiB`) ZV-1 2.01 from the 2026-12-05 network-suspend-fix generation (`MENU_NETWORK_FIX_EXECUTABLES`) via the two-cold-start controlled workflow (`zvc.disable` → Cold Start #1 → fresh `storage`-verified `preflight-second` double backup → `probe_zv1_lut.py` → RAM preflight → atomic replacement of the 5 executables preserving `zve10_looks.bin`, `zvc.cfg`, `lcd.cfg`, `/etc/ld.so.preload`, 5GHz Wi-Fi, and already-invalid WBI → `USBSTOR` restore → Cold Start #2). The owner confirmed "完全正常！". See [2026-12-25 Hardware Upgrade & USB Troubleshooting Record (in Chinese)](records/2026-12-25-hardware-upgrade.md).
 
 ## 2026-12-05 Network Suspend Fix
 
@@ -48,5 +52,6 @@ This combination reflects success under Mainland China (`CN`) conditions only an
 - WBI is `/dev/nflasha5` (60 MiB). When needed, invalidate the first 512 bytes using the owner-supplied official tool and read back the full remainder; during the successful Wi-Fi install, WBI was already all-zero so no write ran.
 - MSC PID `054c:0c1a`, service PID `054c:0336`, MTP `054c:0c1b`. Always preserve and restore original drivers—USB re-enumeration alone is not completion.
 - LUT and Wi-Fi coexist on the same body, but each install must be verified separately. Close USB services, unplug, power off, remove the battery, reboot, and verify actual menus and functions.
+- **USB 2.0 High-Speed Cable Signal Integrity (`0x025B9C00`)**: Sony's `/system/av-cam.bin` contains a 1,240-byte run of repeating `0xC0 0xEF` filling 512-byte USB packets `0x025B9C00` and `0x025B9E00` (inside 32 KiB block `0x025B8000`). On the USB 2.0 HS wire this produces a 52.9% unipolar NRZI DC bias for 4,352 consecutive bits—a classic eye-diagram "killer packet." Marginal Micro-USB cables may copy photos or read `/dev/nflasha5` cleanly yet fail reproducibly with `Pipe error` / `ERROR_GEN_FAILURE` at `0x025B8000` during full `/dev/nflasha` backup; replacing with a short, well-shielded direct cable fixes it immediately. After any mid-transfer `Terminal control not acknowledged` abort, power-cycle the camera to reset `usbg_sen` before reconnecting.
 
 > Derived from the final addendum of legacy workspace `docs/zv1-custom-lut.md`, LUT activation logs, and Wi-Fi permanent install/verification logs. Raw private logs, serial numbers, backups, and photos are excluded from Git; this is the sanitized factual summary.
