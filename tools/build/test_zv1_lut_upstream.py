@@ -263,6 +263,21 @@ def test_ui(m,Boot,out):
     for ic_id,(_,rec_ptr,_) in zip(ic_ids[:3],bound_icons[:3]):
         hdr=struct.unpack('<4I',u.mem_read(rec_ptr,16))
         assert hdr[0]==((4<<26)|(ic_id&0x03FFFFFF)) and hdr[1]==0x80000000 and hdr[2]==((64<<16)|96) and hdr[3]==96*64*2
+        tab_px=struct.unpack('<6144H',u.mem_read(rec_ptr+16,96*64*2))
+        # Sony Tabs 1..6 alignment invariants: y=0..5 and x=0..1 / 89..95 are transparent.
+        assert all(tab_px[y*96+x]==0 for y in range(6) for x in range(96)),hex(ic_id)
+        assert all(tab_px[y*96+x]==0 for y in range(64) for x in (0,1,89,90,91,92,93,94,95)),hex(ic_id)
+        if ic_id==0x0205FF00:
+            assert all(tab_px[y*96+x]==0 for y in range(64) for x in (2,88))
+            assert tab_px[6*96+45]==0 and tab_px[60*96+45]!=0
+        else:
+            b_exp=0x999F if ic_id==0x0205FF01 else 0xCCCF
+            assert tab_px[6*96+45]==b_exp and tab_px[20*96+2]==b_exp and tab_px[20*96+88]==b_exp
+            assert ((tab_px[10*96+8]>>8)&0xF)>((tab_px[62*96+8]>>8)&0xF)==0
+            assert tab_px[62*96+8]==0x000F
+        # Tri-circle emblem has monochrome bright pixels near top ring (45, 16) and bottom rings.
+        top_p=tab_px[16*96+45]
+        assert ((top_p>>12)&0xF)>=12 and ((top_p>>12)&0xF)==((top_p>>8)&0xF)==((top_p>>4)&0xF)
     for ic_id,(_,rec_ptr,_) in zip(ic_ids[3:],bound_icons[3:]):
         hdr=struct.unpack('<4I',u.mem_read(rec_ptr,16))
         assert hdr[0]==((4<<26)|(ic_id&0x03FFFFFF)) and hdr[1]==0x80000000 and hdr[2]==((40<<16)|64) and hdr[3]==64*40*2

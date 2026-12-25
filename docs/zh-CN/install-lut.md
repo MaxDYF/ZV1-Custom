@@ -12,7 +12,7 @@
 
 | 阶段 | 核心命令 | 需要接相机？ | 必须通过的门禁 |
 | --- | --- | :---: | --- |
-| **1. 选款与构建** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | 否 | 内置三包核验、1–18 款配方、46 个加载器场景、三页菜单/定制图标/热切换/校色与只读采样器测试退出 `0` |
+| **1. 选款与构建** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | 否 | 内置三包核验、1–18 款配方、50 个加载器场景、三页菜单/定制图标/模式冲突保护/热切换/校色与只读采样器测试退出 `0` |
 | **2. 原厂 QEMU** | `test_lcd_service_qemu.py` + `test_lcd_process_lifecycle.py` + `test_lcd_network_suspend.py`（均保留原厂加载器门禁）+ `review_lut.py` | 否 | `native_loader_qemu_passed`、9 项标记全 `true`、`lcd_service_arm_qemu_passed`、`lcd_process_lifecycle_passed`、`lcd_native_network_suspend_passed`、`install-review.json` 哈希一致 |
 | **3. 共用双备份** | `build_wifi.py` + `preflight.py preflight-second` | **是** | `review_backups.py` 无未解释差异（详见 [Wi-Fi 第 2 节](install-wifi.md#2-双备份会话)） |
 | **4. 探针与 RAM 预检** | `probe_zv1_lut.py` + `install_zv1_lut_upstream.py --preflight-only` | **是** | `preflight_passed`、`native_preload_check_passed=true`、`terminal_disabled=true` |
@@ -31,7 +31,7 @@ uv run python tools/build/pack_catalog.py --pack original18
 uv run python tools/build/build_all_lut.py
 ```
 
-链路依次校验内置三包与固件指纹、生成成像模块与只读入口探针、执行 ARM 成像测试、校色与只读 LCD 采样器测试、构建 ZV-1 第 7 标签三页菜单 / 自定义图标与 View 32、构建 freestanding 六文件包、执行 **46 个加载器场景**、21 项菜单 UI 与热切换事务测试。所有命令退出 `0` 才继续；不代表 MTF2 或真实 LCD 物理观感已验收。
+链路依次校验内置三包与固件指纹、生成成像模块与只读入口探针、执行 ARM 成像测试、校色与只读 LCD 采样器测试、构建 ZV-1 第 7 标签三页菜单 / 自定义图标与 View 32、构建 freestanding 六文件包、执行 **50 个加载器场景**、23 项菜单 UI、模式冲突保护与热切换事务测试。所有命令退出 `0` 才继续；不代表 MTF2 或真实 LCD 物理观感已验收。
 
 输出位于 `build_out/zv1-lut-upstream/prebuilt/`：
 - `zvc_fl4.ko`、`style_menu.bin`、`lut_view.bin`、`zve10_looks.bin`、`zvc_boot.elf`、`libzvc_preload.so`  
@@ -111,7 +111,8 @@ uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root .
 ### 4.2 实机功能核对清单
 
 - **第 7 标签三页原生菜单**：
-  - 确认原厂 `MENU` 顶栏出现第 7 个 **青色底条自定义图标**，支持左右切换三页且无 `< 返回` 行：`1/3 自定义 LUT`（`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`）、`2/3 屏幕色彩`（`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`）、`3/3 屏幕精调`（`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`）。
+  - 确认原厂 `MENU` 顶栏出现第 7 个 **与原厂对齐的单色三圆自定义图标**，支持左右切换三页且无 `< 返回` 行：`1/3 自定义 LUT`（`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`）、`2/3 屏幕色彩`（`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`）、`3/3 屏幕精调`（`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`）。
+  - 确认在原厂禁用创意风格的模式（如 `SCN`、`iAuto` 或“照片效果 开”）下点击第 1 页行 1–5 时仅原地提示 `当前模式不可用` 且不死机，切回 `P/A/S/M` 并关闭照片效果后可正常进入 View 32。
   - 确认默认关闭时取景与拍摄颜色正常，顶部标题、底部三点（`■ □ □`）及关闭态引导（`先选滤镜` / `--`）正常。
 - **View 32 与屏幕校色**：
   - 进入 View 32 确认左侧腰带 `[OFF]`、原生 `[Std.+]/[Port.+]/[Ntrl]` 与自定义 `[FL]/[FL2]` 等线框+星标徽标显示锐利；选定风格、调整底部 7 项参数并保存，退出后再次进入确认参数回显、第 1 页行 1–5 快捷跳转及切回关闭正常。

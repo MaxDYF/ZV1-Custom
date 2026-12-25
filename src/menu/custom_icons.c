@@ -1,15 +1,18 @@
 /* SPDX-License-Identifier: MIT
  * Procedural Sony-style RGBA4444 custom image synthesizer for:
- *  - Tab 7 top-bar icon (0x0205FF00..0x0205FF02): Teal/Cyan accent bar + RGB Film/Palette motif
+ *  - Tab 7 top-bar icon (0x0205FF00..0x0205FF02): Sony-aligned folder tab + monochrome tri-circle emblem
  *  - View 32 left-belt wireframe badges (0x0205FF10..0x0205FF35): white lo / orange hi
  */
 #include "zv1_menu_ui.h"
 
 /* Dimensions aligned to libObj.so GPE 16x8 texture tiling bounds:
- * Tab 7 uses a 96x64 texture with visible artwork inside x=0..89 (matching native 90x64 tabs);
+ * Tab 7 uses a 96x64 texture positioned at screen x=533, y=0.
+ * Stock Tabs 1..6 are 85px cells separated by 1px black dividers (pitch 86px, y=6..63).
+ * Keeping local x=0..1 transparent preserves Tab 6's right edge (x=533..534);
+ * cell interior occupies local x=3..87 (screen 536..620), center at local x=45 (screen 578),
+ * with active/focused 1px folder-tab borders at local x=2, x=88, and y=6 (y=0..5 transparent).
  * View 32 badges use a 64x40 texture centered on the left belt. */
 #define ICON_TAB_W   96u
-#define ICON_TAB_VIS 90u
 #define ICON_TAB_H   64u
 #define ICON_BADGE_W 64u
 #define ICON_BADGE_H 40u
@@ -176,6 +179,31 @@ static void init_record_header(u32 *rec, u32 resid, u32 w, u32 h)
     rec[3] = w * h * 2u;                         /* payload bytes; pixels at &rec[4] */
 }
 
+static u32 bayer_quant4(u32 val8, u32 x, u32 y)
+{
+    static const uint8_t bayer[4] = {0u, 8u, 12u, 4u};
+    u32 b = bayer[((y & 1u) << 1) | (x & 1u)];
+    u32 q = (val8 * 15u + (b << 4) + 1u) >> 8;
+    return q > 15u ? 15u : q;
+}
+
+static int in_tricircle_rings(i32 qx, i32 qy)
+{
+    /* Equilateral tri-circle color-filter emblem in quarter-pixel coordinates:
+     * centered at local (45, 34) -> screen (578, 34), matching Sony Tabs 1..6.
+     * Outer R = 12.25px (49 qpx), inner r = 8.0px (32 qpx) -> 4.25px chunky stroke. */
+    static const i32 cx[3] = {180, 149, 211};
+    static const i32 cy[3] = {106, 160, 160};
+    for (u32 k = 0; k < 3u; k++) {
+        i32 dx = qx - cx[k];
+        i32 dy = qy - cy[k];
+        i32 d2 = dx * dx + dy * dy;
+        if (d2 >= 1024 && d2 <= 2401)
+            return 1;
+    }
+    return 0;
+}
+
 static u32 *build_tab_icon(u32 variant)
 {
     if (variant >= 3u)
@@ -188,86 +216,101 @@ static u32 *build_tab_icon(u32 variant)
     for (u32 i = 0; i < ICON_TAB_W * ICON_TAB_H; i++)
         px[i] = 0u;
 
-    /* Fill Sony-style dark gradient backdrop matching Tabs 1..6 across visible 90x64 cell */
-    for (u32 y = 0; y < ICON_TAB_H; y++) {
-        u32 g = 0u, b = 0u, r = 0u, a = (variant == 0u) ? 0u : 13u;
-        if (variant == 2u) {
-            /* Focused tab: bright grey-teal top gradient fading toward dark teal bottom */
-            u32 t = (y < 42u) ? (7u - (y * 6u) / 42u) : 1u;
-            r = t; g = t + 2u; b = t + 3u;
-            if (y >= 46u) {
-                u32 k = (y - 46u) / 3u;
-                g += k; b += k + 1u;
+    /* 1. Sony-aligned tab backdrop & folder-tab borders (y=0..5 and x=0..1, 89..95 stay transparent). */
+    for (u32 y = 6u; y < ICON_TAB_H; y++) {
+        if (variant == 0u) {
+            /* Unselected: transparent upper field + velvety 2x2 Bayer-dithered subtle bottom teal glow. */
+            if (y < 37u)
+                continue;
+            u32 t = y - 36u;
+            u32 g8 = (t * 683u) >> 8;
+            u32 b8 = (t * 777u) >> 8;
+            for (u32 x = 3u; x <= 87u; x++) {
+                u32 dx = x >= 45u ? (x - 45u) : (45u - x);
+                u32 lift = 256u - ((dx * dx * 11u) >> 8);
+                u32 g = bayer_quant4((g8 * lift) >> 8, x, y);
+                u32 b = bayer_quant4((b8 * lift) >> 8, x, y);
+                if (g || b)
+                    px[y * ICON_TAB_W + x] = RGBA4(0u, g, b, 15u);
             }
-            a = 15u;
-        } else if (variant == 1u) {
-            /* Selected row state: dark charcoal top, teal lower glow */
-            if (y >= 40u) {
-                u32 k = (y - 40u) / 5u;
-                r = 0u; g = 2u + k; b = 3u + k;
+        } else {
+            /* Active (variant 1) / Focused (variant 2): raised Sony folder tab y=6..63, x=2..88. */
+            u32 b_hi = (variant == 2u) ? 12u : 9u;
+            u32 b_ch = (variant == 2u) ? 9u : 7u;
+            if (y == 6u) {
+                px[y * ICON_TAB_W + 3u] = RGBA4(b_ch, b_ch, b_ch, 15u);
+                px[y * ICON_TAB_W + 87u] = RGBA4(b_ch, b_ch, b_ch, 15u);
+                for (u32 x = 4u; x <= 86u; x++)
+                    px[y * ICON_TAB_W + x] = RGBA4(b_hi, b_hi, b_hi, 15u);
             } else {
-                r = 1u; g = 1u; b = 2u;
+                u32 sc = (y == 7u) ? b_ch : b_hi;
+                uint16_t side_c = RGBA4(sc, sc, sc, 15u);
+                px[y * ICON_TAB_W + 2u] = side_c;
+                px[y * ICON_TAB_W + 88u] = side_c;
+                /* Top-to-bottom muted teal gradient fading smoothly to pure black at y=61..63. */
+                u32 u = y - 7u;
+                u32 t = u < 54u ? (54u - u) : 0u;
+                u32 r8 = (t * (variant == 2u ? 171u : 95u)) >> 8;
+                u32 g8 = (t * (variant == 2u ? 815u : 654u)) >> 8;
+                u32 b8 = (t * (variant == 2u ? 891u : 711u)) >> 8;
+                for (u32 x = 3u; x <= 87u; x++) {
+                    u32 r = bayer_quant4(r8, x, y);
+                    u32 g = bayer_quant4(g8, x, y);
+                    u32 b = bayer_quant4(b8, x, y);
+                    px[y * ICON_TAB_W + x] = RGBA4(r, g, b, 15u);
+                }
             }
-            a = 14u;
-        }
-        uint16_t row_c = a ? RGBA4(r, g, b, a) : 0u;
-        for (u32 x = 0; x < ICON_TAB_VIS; x++)
-            px[y * ICON_TAB_W + x] = row_c;
-    }
-
-    /* Sony-style film/color-grading frame icon centered in visible 90x64 cell */
-    uint16_t stroke = variant == 0u ? RGBA4(12, 12, 12, 15) : RGBA4(15, 15, 15, 15);
-    uint16_t inner_bg = variant == 2u ? RGBA4(1, 4, 5, 14) : RGBA4(1, 2, 2, 12);
-    uint16_t c_r = variant == 0u ? RGBA4(12, 4, 4, 15) : RGBA4(15, 4, 4, 15);
-    uint16_t c_g = variant == 0u ? RGBA4(4, 11, 5, 15) : RGBA4(4, 14, 6, 15);
-    uint16_t c_c = variant == 0u ? RGBA4(2, 11, 13, 15) : RGBA4(2, 14, 15, 15);
-    uint16_t accent_hi = variant == 0u ? RGBA4(1, 7, 8, 15) : RGBA4(2, 13, 14, 15);
-    uint16_t accent_lo = variant == 0u ? RGBA4(0, 5, 6, 15) : RGBA4(1, 9, 11, 15);
-
-    if (variant == 2u) {
-        /* Crisp Sony active-tab top highlight border */
-        icon_fill_rect(px, ICON_TAB_W, 0, 0, ICON_TAB_VIS - 1u, 1, RGBA4(13, 15, 15, 15));
-        icon_fill_rect(px, ICON_TAB_W, 0, 2, 0, ICON_TAB_H - 1u, RGBA4(7, 10, 10, 15));
-        icon_fill_rect(px, ICON_TAB_W, ICON_TAB_VIS - 1u, 2, ICON_TAB_VIS - 1u, ICON_TAB_H - 1u, RGBA4(7, 10, 10, 15));
-    }
-
-    /* Inner slate backing of rounded LUT badge (x=22..67, y=13..44) */
-    icon_fill_rect(px, ICON_TAB_W, 24, 15, 65, 42, inner_bg);
-
-    /* Crisp 2px rounded frame border */
-    icon_fill_rect(px, ICON_TAB_W, 24, 13, 65, 14, stroke);
-    icon_fill_rect(px, ICON_TAB_W, 24, 43, 65, 44, stroke);
-    icon_fill_rect(px, ICON_TAB_W, 22, 15, 23, 42, stroke);
-    icon_fill_rect(px, ICON_TAB_W, 66, 15, 67, 42, stroke);
-    /* Chamfered corners */
-    icon_set_px(px, ICON_TAB_W, ICON_TAB_H, 23, 14, stroke);
-    icon_set_px(px, ICON_TAB_W, ICON_TAB_H, 66, 14, stroke);
-    icon_set_px(px, ICON_TAB_W, ICON_TAB_H, 23, 43, stroke);
-    icon_set_px(px, ICON_TAB_W, ICON_TAB_H, 66, 43, stroke);
-
-    /* Left-side vertical RGB/Cyan LUT palette swatches (6x6 px each, 2px spacing) */
-    icon_fill_rect(px, ICON_TAB_W, 28, 18, 33, 23, c_r);
-    icon_fill_rect(px, ICON_TAB_W, 28, 26, 33, 31, c_g);
-    icon_fill_rect(px, ICON_TAB_W, 28, 34, 33, 39, c_c);
-
-    /* Right-side crisp S-curve / diagonal grading graph */
-    for (u32 t = 0; t <= 20u; t++) {
-        i32 x = (i32)(40u + t);
-        i32 y;
-        /* Smooth S-like LUT curve across x=40..60, y=38..19 */
-        if (t <= 5u) y = (i32)(38u - (t >> 1));
-        else if (t <= 15u) y = (i32)(36u - (((t - 5u) * 3u) >> 1));
-        else y = (i32)(21u - ((t - 15u) >> 1));
-        icon_set_px(px, ICON_TAB_W, ICON_TAB_H, x, y, stroke);
-        icon_set_px(px, ICON_TAB_W, ICON_TAB_H, x, y - 1, stroke);
-        if (t == 6u || t == 14u) {
-            icon_fill_rect(px, ICON_TAB_W, (u32)(x - 1), (u32)(y - 2), (u32)(x + 1), (u32)y, c_c);
         }
     }
 
-    /* Teal/Cyan bottom tab accent bar flush with Tabs 1..6 */
-    icon_fill_rect(px, ICON_TAB_W, 1, 56, ICON_TAB_VIS - 2u, 59, accent_hi);
-    icon_fill_rect(px, ICON_TAB_W, 1, 60, ICON_TAB_VIS - 2u, 62, accent_lo);
+    /* 2. 4x4 supersampled monochrome chunky tri-circle emblem with Sony-style dark drop shadow. */
+    u32 base_fg = variant == 0u ? 13u : 14u;
+    for (u32 y = 12u; y < 57u; y++) {
+        u32 fg_l = y > 40u ? (base_fg - 1u) : base_fg;
+        for (u32 x = 21u; x < 71u; x++) {
+            u32 fg_hits = 0u, sh_hits = 0u;
+            for (u32 sy = 0; sy < 4u; sy++) {
+                i32 qy = (i32)(y * 4u + sy);
+                for (u32 sx = 0; sx < 4u; sx++) {
+                    i32 qx = (i32)(x * 4u + sx);
+                    if (in_tricircle_rings(qx, qy))
+                        fg_hits++;
+                    if (in_tricircle_rings(qx - 5, qy - 7))
+                        sh_hits++;
+                }
+            }
+            if (!fg_hits && !sh_hits)
+                continue;
+            uint16_t cur = px[y * ICON_TAB_W + x];
+            u32 br = (cur >> 12) & 0xFu;
+            u32 bg = (cur >> 8) & 0xFu;
+            u32 bb = (cur >> 4) & 0xFu;
+            u32 ba = cur & 0xFu;
+            if (!ba)
+                br = bg = bb = 0u;
+            if (sh_hits) {
+                u32 inv = 16u - ((sh_hits * 13u) >> 4);
+                br = (br * inv) >> 4;
+                bg = (bg * inv) >> 4;
+                bb = (bb * inv) >> 4;
+                u32 sa = (sh_hits * 14u) >> 4;
+                if (sa > ba) ba = sa;
+            }
+            if (fg_hits) {
+                u32 inv = 16u - fg_hits;
+                br = (br * inv + fg_l * fg_hits + 8u) >> 4;
+                bg = (bg * inv + fg_l * fg_hits + 8u) >> 4;
+                bb = (bb * inv + fg_l * fg_hits + 8u) >> 4;
+                u32 fa = (fg_hits * 15u + 8u) >> 4;
+                if (fa > ba) ba = fa;
+            }
+            if (br > 15u) br = 15u;
+            if (bg > 15u) bg = 15u;
+            if (bb > 15u) bb = 15u;
+            if (ba > 15u) ba = 15u;
+            px[y * ICON_TAB_W + x] = RGBA4(br, bg, bb, ba);
+        }
+    }
 
     icon_tab_ready[variant] = 1u;
     return rec;

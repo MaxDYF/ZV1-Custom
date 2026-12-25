@@ -12,7 +12,7 @@
 
 | Stage | Core Commands | Camera Connected? | Mandatory Gates |
 | --- | --- | :---: | --- |
-| **1. Select & Build** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | No | Built-in 3-pack check, 1–18 recipes, 46 loader cases, 3-page menu / custom icons / hot-swap / calibration & read-only sampler tests exit `0` |
+| **1. Select & Build** | `pack_builtin.py` + `pack_catalog.py` + `build_all_lut.py` | No | Built-in 3-pack check, 1–18 recipes, 50 loader cases, 3-page menu / custom icons / mode-conflict guard / hot-swap / calibration & read-only sampler tests exit `0` |
 | **2. Native QEMU** | `test_lcd_service_qemu.py` + `test_lcd_process_lifecycle.py` + `test_lcd_network_suspend.py` (all retain native loader gate) + `review_lut.py` | No | `native_loader_qemu_passed`, all 9 markers `true`, `lcd_service_arm_qemu_passed`, `lcd_process_lifecycle_passed`, `lcd_native_network_suspend_passed`, matching `install-review.json` hashes |
 | **3. Shared Double Backup** | `build_wifi.py` + `preflight.py preflight-second` | **Yes** | `review_backups.py` reports no unexplained differences (see [Wi-Fi Section 2](install-wifi.md#2-double-backup-session)) |
 | **4. Probe & RAM Preflight** | `probe_zv1_lut.py` + `install_zv1_lut_upstream.py --preflight-only` | **Yes** | `preflight_passed`, `native_preload_check_passed=true`, `terminal_disabled=true` |
@@ -31,7 +31,7 @@ uv run python tools/build/pack_catalog.py --pack original18
 uv run python tools/build/build_all_lut.py
 ```
 
-The pipeline verifies the 3 built-in packs and firmware fingerprints, builds the imaging module and read-only entry probe, runs ARM imaging tests, calibration and read-only LCD sampler tests, compiles the ZV-1 7th-tab 3-page menu / custom icons and View 32, builds the freestanding 6-file payload, and executes **46 loader scenarios** plus 21 menu UI and hot-swap transaction tests. Proceed only when every command exits `0` (does not imply MTF2 or real LCD physical appearance is verified).
+The pipeline verifies the 3 built-in packs and firmware fingerprints, builds the imaging module and read-only entry probe, runs ARM imaging tests, calibration and read-only LCD sampler tests, compiles the ZV-1 7th-tab 3-page menu / custom icons and View 32, builds the freestanding 6-file payload, and executes **50 loader scenarios** plus 23 menu UI, mode-conflict protection, and hot-swap transaction tests. Proceed only when every command exits `0` (does not imply MTF2 or real LCD physical appearance is verified).
 
 Outputs reside in `build_out/zv1-lut-upstream/prebuilt/`:
 - `zvc_fl4.ko`, `style_menu.bin`, `lut_view.bin`, `zve10_looks.bin`, `zvc_boot.elf`, `libzvc_preload.so`  
@@ -111,7 +111,8 @@ uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root .
 ### 4.2 On-Camera Verification Checklist
 
 - **7th Tab 3-Page Native Menu**:
-  - Confirm a 7th **teal-bar custom icon** appears in the stock `MENU` top bar with left/right 3-page navigation and zero `< Back` rows: `1/3 自定义 LUT` (`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`), `2/3 屏幕色彩` (`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`), `3/3 屏幕精调` (`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`).
+  - Confirm a 7th **Sony-aligned tri-circle custom icon** appears in the stock `MENU` top bar with left/right 3-page navigation and zero `< Back` rows: `1/3 自定义 LUT` (`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`), `2/3 屏幕色彩` (`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`), `3/3 屏幕精调` (`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`).
+  - Confirm that entering Page 1 rows 1–5 in modes where Sony disables Creative Style (such as `SCN`, `iAuto`, or Picture Effect On) shows `当前模式不可用` without freezing, and switching back to `P/A/S/M` with Picture Effect Off re-enables View 32 cleanly.
   - Confirm live-view and capture colors remain normal while disabled, and check centered titles, bottom dots (`■ □ □`), and off-state guidance (`先选滤镜` / `--`).
 - **View 32 & LCD Calibration**:
   - Enter View 32 and verify sharp rendering of left-belt `[OFF]`, stock `[Std.+]/[Port.+]/[Ntrl]`, and custom `[FL]/[FL2]` wireframe+star badges; pick a style, adjust all 7 bottom parameters, save, exit, and re-enter to confirm readback, Page 1 row 1–5 shortcuts, and switching back to OFF.

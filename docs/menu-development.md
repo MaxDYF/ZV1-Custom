@@ -19,7 +19,7 @@ The plugin safely appends a 7th multi-page tab after the 6 stock tabs via `ViewS
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│ [📷1] [📷2] [🌐] [▶] [🧰] [★] [▆ RGB+Curve (Teal Bar)]   │
+│ [📷1] [📷2] [🌐] [▶] [🧰] [★] [ ◎ Tri-Circle (Teal Tab) ] │
 ├──────────────────────────────────────────────────────────┤
 │                      自定义 LUT                     1/3 ▶│
 ├──────────────────────────────────────────────────────────┤
@@ -33,6 +33,8 @@ The plugin safely appends a 7th multi-page tab after the 6 stock tabs via `ViewS
 │  🗑 ?                    ■ □ □               [MENU] 返回 │
 └──────────────────────────────────────────────────────────┘
 ```
+
+- **Mode-Conflict Guard (`system_menu.c` & `view + 0x865EE0`)**: Before opening View 32 from Page 1 rows 1–5, the plugin checks Sony's Creative Style inhibit predicates (`CmnViewInhUtil::isFactorOn(0, 0x16, 3, 1)` at `view + 0x5BDD48` and `WrapperSettingUtil::isInhOn(0, 0, 0xF9)` at `view + 0x5D1A72`). When inhibited (e.g., `SCN`, `iAuto`, or Picture Effect On), Page 1 shows an in-menu `当前模式不可用` hint without opening View 32 or mutating `g_lv` / `0xCF8418` / `zvc.cfg`, leaving Row 6 (`常用滤镜`) and Pages 2–3 unaffected. A defense-in-depth hook on `ViewCreativeStyle::UserIsBootEnable` (`view + 0x865EE0`) also clears `g_lv.active` and restores `0xCF8418` + `0x8636B0` if native `onLoad` ever aborts.
 
 ### 1.2 Pages 2–3: `2/3 屏幕色彩` & `3/3 屏幕精调` + Dual-Step Editor
 
@@ -82,11 +84,12 @@ Entered directly from `1/3 自定义 LUT` Row 6 (`SYS_SLOTS`, no "draft / Apply 
 
 | Module / Offset | Implementation | Hard Constraint / Gate |
 | --- | --- | --- |
-| **Custom Icon Generator** (`custom_icons.c`) | Hooks `libObj.so + 0x806548` to synthesize `type=4` RGBA4444 records (`0x0205FF00..02` `96×64` top bar; `0x0205FF10..35` `64×40` belt badges) aligned to `libObj.so` `w%16==0, h%8==0` | `orig_img_lookup` gate + zero external shared libs + `R_ARM_RELATIVE` only |
+| **Custom Icon Generator** (`custom_icons.c`) | Hooks `libObj.so + 0x806548` to synthesize `type=4` RGBA4444 records (`0x0205FF00..02` `96×64` Sony-aligned folder tab with `y=6..63`, `x=2..88`, 2×2 Bayer-dithered teal gradient, and monochrome tri-circle emblem; `0x0205FF10..35` `64×40` belt badges) aligned to `libObj.so` `w%16==0, h%8==0` | `orig_img_lookup` gate + zero external shared libs + `R_ARM_RELATIVE` only |
+| **Mode-Conflict & Abort Guard** (`0x5BDD48`/`0x5D1A72`/`0x865EE0`) | Pre-checks Sony's `isFactorOn(0, 0x16, 3, 1)` and `isInhOn(0, 0, 0xF9)` before View 32 entry; hooks `ViewCreativeStyle::UserIsBootEnable` (`0x865EE0`) via `zvc_boot_enable_guard` to restore `0xCF8418` and `0x8636B0` if `onLoad` ever returns `0` | Read-only 8-byte `gates[]` at `0x5BDD48`/`0x5D1A72`, 10-byte `gates[]` + rollback at `0x865EE0` |
 | **View 32 Belt Resolution** (`0x843DBC`/`0x8447AC`) | `PAS_MenuDataSelectBeltBase` originally indexes `.rodata` via `row[6]`; injects `.hidden %function` PLT-free trampolines `zvc_belt_icon_lo/hi` inside `libzvc_preload.so` (shared 19-row pointer scan `belt_override`, zero `__aeabi_uidivmod` dependency), replacing non-stock entries with `0x0205FF10..35` only when `g_lv.active==1` | `zvc_belt_binding` uses `journal_write`, 10-byte `gates[]` at both sites, full rollback on failure |
 | **Hardware `MENU` Return** (`0x2DBBD4`) | Intercepts `ViewSettingMenu` back key: submenus pop one level / restore cursor; top-level tabs pass through to stock close | 8-byte `orig_menu_back` gate |
 | **Stock Label Freeze Fix** (`zv1_menu_ui.h`) | Avoids `0x0204E003` (`AppWidgetBase::InvisibleTextResid` invokes `TextSprite::freezeDrawText()`), switching to `ZV1_STOCK_VISIBLE_RESID (0x0204E0DE)` and passing `r8` (`menu`) in assembly to cache `ctx->last_menu` | 100% reliable centered titles and right-hand values across Pages 2/3 and submenus |
-| **12 KiB Arena & 6-File Footprint** | `libzvc_preload.so PT_LOAD[0] = 29804 B (≤32768)`, `style_menu.bin = 3760 B (≤4096)`, `lut_view.bin = 7065 B (≤7168)` | Full scan of 12,288-byte arena |
+| **12 KiB Arena & 6-File Footprint** | `libzvc_preload.so PT_LOAD[0] = 31076 B (≤32768)`, `style_menu.bin = 3760 B (≤4096)`, `lut_view.bin = 7061 B (≤7168)` | Full scan of 12,288-byte arena |
 
 ---
 
@@ -109,7 +112,7 @@ uv run python tools/build/review_lut.py
 
 | Gate | Coverage & Status |
 | --- | --- |
-| **`build_all_lut.py`** | 46 ARM boot/rollback/version gates + 21 menu logic cases; `libzvc_preload.so` has no `DT_NEEDED`/`DT_JMPREL` and empty `nm -u` |
+| **`build_all_lut.py`** | 50 ARM boot/rollback/version gates + 23 menu logic cases (including mode-conflict pre-check, boot-enable abort recovery, and Tab 7 icon alignment); `libzvc_preload.so` has no `DT_NEEDED`/`DT_JMPREL` and empty `nm -u` |
 | **`test_zv1_lut_loader_qemu.py`** | `native_loader_qemu_passed` (all 9 loader & guard markers `true`) |
 | **`test_lcd_service_qemu.py`** | `lcd_service_arm_qemu_passed` (boot service, template copy, compare-original, bank isolation & rollback) |
 | **`test_lcd_network_suspend.py`** | Production service & menu client pass 20 unmount/recovery cycles each (calibration OFF & ON) under Sony's real unmount path, including client mutex contention & mountpoint release checks |

@@ -6,13 +6,13 @@
 
 > [!NOTE]
 > **Implementation & Verification Boundaries**  
-> LCD screen calibration is integrated into the 6-file plugin following the `ZVE10-Plugin` lifecycle (background load at boot, factory baseline capture, source template sync, mode-switch tracking, compare-original, and restore on disable; disabled by default). All UI interactions and icons passed offline ARM/QEMU and 46 loader scenarios; the 2026-12-05 network suspend fix was written to hardware in a controlled session and confirmed resolved by the owner ("问题修复了。"; details in [Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md) and [Records Archive](records/README.md)). Offline builds and emulation do not replace instrumented LCD colorimetry.
+> LCD screen calibration is integrated into the 6-file plugin following the `ZVE10-Plugin` lifecycle (background load at boot, factory baseline capture, source template sync, mode-switch tracking, compare-original, and restore on disable; disabled by default). All UI interactions and icons passed offline ARM/QEMU and 50 loader scenarios; the 2026-12-05 network suspend fix was written to hardware in a controlled session and confirmed resolved by the owner ("问题修复了。"; details in [Production Fix Record (in Chinese)](records/2026-12-05-network-suspend-fix.md) and [Records Archive](records/README.md)). Offline builds and emulation do not replace instrumented LCD colorimetry.
 
 ---
 
 ## 1. Menu Structure (Native 7th Tab 3-Page Navigation · Hardware MENU Step-Back)
 
-The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a teal-bar RGB+S-curve icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
+The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a Sony-aligned muted-teal folder-tab tri-circle icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
 
 ### 1.1 7th Tab 3-Page Overview
 
@@ -89,7 +89,7 @@ uv run python tools/build/review_lut.py
 ```
 
 Add `--qemu-bin-dir` on Windows if using an unbundled `.exe`. These entrypoints cover:
-- 46 boot/rollback cases and 21 menu logic cases (`test_zv1_lut_upstream.py`);
+- 50 boot/rollback cases and 23 menu logic cases (`test_zv1_lut_upstream.py`);
 - ARM hot-swap core and 8-bank cap under Sony Linux QEMU (`test_lut_library_qemu.py`);
 - Boot auto-apply, template-copy deduplication, compare-original, preset save, config/RAM rollback, output isolation, timeout handling, and failure lockouts;
 - Native UI emulation testing live service startup, file IPC, menu actions, and simulated VPH RAM calibration/restore.
