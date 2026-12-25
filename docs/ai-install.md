@@ -184,7 +184,7 @@ uv run python tools/fwtool/fwtool.py unpack -f "<firmware_dat_path>" -o firmware
 ---
 
 > [!IMPORTANT]
-> Check `storage_profile` returned by `inspect`. `READ_ONLY` (`1888 / 2 / 2 MiB`) permits authorized read-only inspection and double backup only. Close the session, restore drivers, review backups, and stop—never proceed to LUT probe, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue per authorization. Preserve legacy backups lacking geometry/identity evidence and re-capture via a fresh session; see [Storage Layout](install-wifi.md#storage).
+> Check `storage_profile` returned by `inspect`. `READ_ONLY` (`1888 / 2 / 2 MiB`) Stage 1 permits authorized read-only double backup, offline review, zero-write LUT probe (`probe_zv1_lut.py`), and RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`) only. Close the session, restore drivers, review outputs, and stop—never proceed to persistent LUT install/upgrade, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue to persistent writes per authorization. Preserve legacy backups lacking geometry/identity evidence and re-capture via a fresh session; see [Storage Layout](install-wifi.md#storage).
 
 ### Stage 3A: LUT Probe → RAM Preflight → Persistent Install → Cold Start #1
 

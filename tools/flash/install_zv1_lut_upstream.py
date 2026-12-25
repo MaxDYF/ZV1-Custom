@@ -14,7 +14,7 @@ import sys
 import time
 
 from zv1_lut_transport import read_file
-from zv1_storage import observe, USER, RAW, settings_body, PARTINF_SHA
+from zv1_storage import observe, Profile, USER, RAW, settings_body, PARTINF_SHA
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'wifi'))
 from review_backups import check_etools, review as review_backups
 
@@ -164,12 +164,18 @@ def main():
                 if not camera.dev.readTerminal():break
             profile,storage=observe(camera,adapter.shell)
             devprobe.set_terminal(camera,False)
-            profile.require_installable()
+            if not a.preflight_only:
+                profile.require_installable()
             if sections['WBI_GEOMETRY'].split()!=['252:5','180224','122880']:raise ValueError('Unexpected WBI geometry')
             if a.backup_evidence and prior.get('storage')!=storage:raise ValueError('RAM preflight camera changed')
             result['storage']=storage
+            result['storage_profile']=profile.name
+            if a.preflight_only and profile is Profile.READ_ONLY:
+                result['read_only_preflight_only']=True
+                if upgrade:
+                    raise ValueError('1888/2/2 MiB is read-only: upgrade is disabled')
             result['shared_backup']=str(shared.resolve())
-            differences=review_backups(shared,live=storage)
+            differences=review_backups(shared,live=storage,require_installable=not a.preflight_only)
             sizes=profile.sizes
             if upgrade:
                 devprobe.set_terminal(camera,True)

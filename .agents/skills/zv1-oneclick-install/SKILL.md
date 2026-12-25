@@ -93,7 +93,7 @@ When hardware operations are unauthorized, stop after this step and deliver the 
 
 ---
 
-**Verify storage profile before proceeding.** `READ_ONLY` (`1888 / 2 / 2 MiB`) permits authorized read-only inspection and double backup only. Close the session, restore drivers, review backups, and stop—never proceed to LUT probe, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue per authorization. See the [shared backup guide](../../../docs/install-wifi.md#storage).
+**Verify storage profile before proceeding.** `READ_ONLY` (`1888 / 2 / 2 MiB`) Stage 1 permits authorized read-only inspection, double backup, offline review, zero-write LUT probe (`probe_zv1_lut.py`), and RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`) only. Close the session, restore drivers, review outputs, and stop—never proceed to persistent LUT install/upgrade, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue to persistent writes per authorization. See the [shared backup guide](../../../docs/install-wifi.md#storage).
 
 ## Step 4: Phase 3–5 Install, Cold-Start Verification & Delivery
 

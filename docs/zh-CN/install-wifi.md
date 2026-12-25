@@ -33,7 +33,7 @@ uv run python tools/build/build_wifi.py
 | 用户区 / B0 / B1（MiB） | `inspect` 的 `storage_profile` | 复核后的处理 |
 | --- | --- | --- |
 | 1864 / 4 / 4 | `ORIGINAL` | 所有门禁通过后可按授权继续。新增检查仍需真机回归。 |
-| 1888 / 2 / 2 | `READ_ONLY` | 仅做 `inspect → snapshots → backup → close` 和离线复核。恢复驱动后停止。尚无真机备份、安装或恢复验证。 |
+| 1888 / 2 / 2 | `READ_ONLY` | 阶段 1 只读验证范围：完成 `inspect → snapshots → backup → close` 与离线复核后，可继续执行零持久写入的 LUT 只读探针（`probe_zv1_lut.py`）与 RAM 预检（`install_zv1_lut_upstream.py --preflight-only`）。任何持久写入（LUT 持久安装/升级、WBI 写入、Wi-Fi 安装）保持硬拒绝，待实机预检反馈后再评估下一阶段。 |
 
 两种规格都要求 WBI 为 60 MiB。脚本按本地官方 2.01 的 `partinf.conf` 核对 16 个非空分区。先校验配置文件 SHA-256 和 `/proc/partitions` 的设备号、容量，再用终端读取 `/sys/class/block/nflashaN/{dev,start,size}`。后两项以 512 字节扇区计，例如 5 号分区为 `180224 / 122880`。用户区和两个启动区单独核对 `dev` 和 `size`。任何缺项、混搭、偏移或容量不符都停止。严禁用 FileControl 直接读伪文件或访问 `ext_csd`。
 
@@ -85,7 +85,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 
 ## 3. WBI 门禁
 
-以下步骤仅适用于通过完整复核的 `ORIGINAL`。遇到 `READ_ONLY` 请停在第 2 节。
+以下步骤仅适用于通过完整复核的 `ORIGINAL`。遇到 `READ_ONLY`（`1888 / 2 / 2 MiB`）请在 Wi-Fi 路径停在第 2 节（WBI 写入与 Wi-Fi 安装保持禁用；阶段 1 仅开放零持久写入的 LUT 探针与 `--preflight-only`）。
 
 `inspect` 返回 `already-invalid` 可继续。有效 WBI 需要单独核对后，在机主授权范围内执行以下操作；遇到未知头立即停止。
 

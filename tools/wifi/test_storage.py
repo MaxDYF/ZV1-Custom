@@ -189,6 +189,17 @@ class StorageTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'read-only'):
             installer.require_backups()
 
+    def test_stage1_read_only_write_guards_intact(self):
+        repo = preflight.REPO
+        probe_src = (repo/'tools/flash/probe_zv1_lut.py').read_text(encoding='utf-8')
+        self.assertIn('observe(', probe_src)
+        self.assertNotIn('require_installable()', probe_src)
+        install_src = (repo/'tools/flash/install_zv1_lut_upstream.py').read_text(encoding='utf-8')
+        self.assertIn('if not a.preflight_only:\n                profile.require_installable()', install_src)
+        self.assertIn('require_installable=not a.preflight_only', install_src)
+        for rel in ('tools/flash/wbi.py', 'tools/flash/update_zv1_lut_bundle.py', 'tools/wifi/install_actions.py'):
+            self.assertIn('require_installable()', (repo/rel).read_text(encoding='utf-8'), rel)
+
     @unittest.skipUnless(FULL,'use --full for full-size simulated USB sessions')
     def test_sessions(self):
         for profile in (Profile.READ_ONLY,Profile.ORIGINAL):
@@ -216,6 +227,10 @@ class StorageTest(unittest.TestCase):
                 if profile is Profile.READ_ONLY:
                     with self.assertRaisesRegex(ValueError,'read-only'):
                         review(p,live=live)
+                    self.assertEqual(review(p,live=live,require_installable=False),result)
+                    camera.serial = b'body'
+                    with self.assertRaisesRegex(ValueError,'Different camera'):
+                        review(p,live=observe(camera,camera.run)[1],require_installable=False)
                 else:
                     self.assertEqual(review(p,live=live),result)
                     camera.serial = b'body'

@@ -64,7 +64,7 @@ The calibration service bundle must also pass `lcd_process_lifecycle_passed` and
 
 ## 2. Backup & On-Camera Preflight
 
-Check [storage layout](install-wifi.md#storage) first. `1888 / 2 / 2 MiB` is restricted to shared read-only double backup and offline review—stop there and do not proceed to probe, RAM preflight, install, or upgrade. On `ORIGINAL`, RAM preflight requires `--live-snapshots` and persistent install requires the corresponding `--backup-evidence`, re-verifying the same body's shared backup at both stages.
+Check [storage layout](install-wifi.md#storage) first. On `1888 / 2 / 2 MiB` (`READ_ONLY`), Stage 1 permits authorized shared double backup, offline review, the read-only LUT probe (`probe_zv1_lut.py`), and RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`, zero persistent writes)—stop after preflight review and never proceed to persistent install, upgrade, WBI write, or Wi-Fi install. On `ORIGINAL`, RAM preflight requires `--live-snapshots` and persistent install requires the corresponding `--backup-evidence`, re-verifying the same body's shared backup at both stages.
 
 1. Run `uv run python tools/build/build_wifi.py` to generate candidate metadata required by the shared backup preflight (this does not install Wi-Fi).
 2. After obtaining owner authorization for USB service access, backup, and RAM entry testing, capture a full double backup (`build_out/wifi/preflight-second`) and close the session per [Wi-Fi Guide Section 2](install-wifi.md#2-double-backup-session); this step does not install Wi-Fi. It expects stock Wi-Fi properties—inspect state on already-modified cameras rather than resetting properties. Keep all backups local only.

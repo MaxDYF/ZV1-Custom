@@ -35,7 +35,7 @@ Standalone source repository for custom LUT profiles, LCD screen color calibrati
 | Item | Requirement & Notes |
 | --- | --- |
 | **Camera & Firmware** | First-generation Sony ZV-1; `/version.txt` must equal `29114_04.2021031701` (`2.01`) |
-| **eMMC User / B0 / B1** | `1864 / 4 / 4 MiB` may proceed through standard checks. `1888 / 2 / 2 MiB` is restricted to [read-only inspection and double backup](docs/install-wifi.md#storage), not yet tested on hardware, and must stop after review. Other layouts are rejected. |
+| **eMMC User / B0 / B1** | `1864 / 4 / 4 MiB` may proceed through standard checks. `1888 / 2 / 2 MiB` is in [Stage-1 read-only validation](docs/install-wifi.md#storage) (shared double backup, offline review, zero-write LUT probe, and RAM `--preflight-only`); all persistent writes remain disabled pending hardware feedback. Other layouts are rejected. |
 | **Wi-Fi Supported Region** | Mainland China (`CN`) only, with factory properties `54 / 00 / 09 / 09` |
 | **Host Environment** | **Pure Windows (no WSL)**: PowerShell 7 + native Arm GNU Toolchain (`arm-none-eabi-*`) + MinGW `gcc` (LUT host unit tests only) + Git + `uv` + Python 3.11+<br>**Windows + WSL**: PowerShell 7 + WSL Ubuntu (automatically invoked via WSL when native toolchain is absent)<br>**Linux**: Native GNU Arm toolchain + `gcc` + Git + `uv` + Python 3.11+ (uses `libusb` directly) |
 | **Disk Space** | At least **12 GiB** free space (including source builds and double backups with 4+ GiB headroom) |

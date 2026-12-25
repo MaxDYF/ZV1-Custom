@@ -105,7 +105,7 @@ def compare_users(paths, size, body, wbi_hash):
                 changed_files=[dict(path=k, copy1=first[k], copy2=second[k]) for k in changed])
 
 
-def review(directory, *, live=None):
+def review(directory, *, live=None, require_installable=True):
     state = json.loads((directory/'state.json').read_bytes())
     if (state.get('state') != 'closed' or state.get('terminal_disabled') is not True
             or state.get('service_returned') is not True or state.get('write_mode') is not False
@@ -126,7 +126,8 @@ def review(directory, *, live=None):
     verify_state(inspection['properties'], inspection['hashes'].split()[0],
                  state['wifi_backup_profile'] == 'known_installed')
     if live is not None:
-        profile.require_installable()
+        if require_installable:
+            profile.require_installable()
         if storage != live:
             raise ValueError('Different camera or storage layout')
     if set(state['backups']) != set(RAW):

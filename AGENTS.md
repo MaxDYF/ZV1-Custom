@@ -49,7 +49,7 @@ When hardware operations are not authorized, **execute this phase only and stop*
 
 ### Phase 2: Pre-Hardware Logging & Shared Read-Only Double Backup (`preflight-second`)
 
-**Storage Layout Gate**: Check `storage_profile` returned by `inspect` per the [eMMC verification notes](docs/install-wifi.md#storage). `READ_ONLY` (`1888 / 2 / 2 MiB`) permits authorized read-only inspection and double backup only. Close the session, restore drivers, review backups, and stop—never proceed to LUT probe, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue per authorization. Stop on unknown layouts, missing partition starts, body mismatches, or backups lacking fresh evidence.
+**Storage Layout Gate**: Check `storage_profile` returned by `inspect` per the [eMMC verification notes](docs/install-wifi.md#storage). `READ_ONLY` (`1888 / 2 / 2 MiB`) Stage 1 permits authorized read-only inspection, double backup, offline review, zero-write LUT probe (`probe_zv1_lut.py`), and RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`) only. Close the session, restore drivers, review outputs, and stop—never proceed to persistent LUT install/upgrade, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue to persistent writes per authorization. Stop on unknown layouts, missing partition starts, body mismatches, or backups lacking fresh evidence.
 
 1. **Pre-Hardware Record & Windows Driver Tool Gate**:
    - Before USB operations, record scope, target model (ZV-1), firmware version (`29114_04.2021031701`), USB PID (`0C1A` / `0336`), and stock driver state.

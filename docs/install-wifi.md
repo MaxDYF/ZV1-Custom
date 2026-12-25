@@ -33,7 +33,7 @@ uv run python tools/build/build_wifi.py
 | User / B0 / B1 (MiB) | `inspect` `storage_profile` | Action After Review |
 | --- | --- | --- |
 | 1864 / 4 / 4 | `ORIGINAL` | May proceed under owner authorization once all gates pass. New checks still require on-camera regression. |
-| 1888 / 2 / 2 | `READ_ONLY` | Run `inspect → snapshots → backup → close` and offline review only. Stop after restoring drivers. Not yet verified on hardware for backup, install, or recovery. |
+| 1888 / 2 / 2 | `READ_ONLY` | Stage 1 read-only only: run `inspect → snapshots → backup → close` + offline review, and optionally zero-write LUT probe (`probe_zv1_lut.py`) + RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`). Stop before any persistent write (LUT install/upgrade, WBI write, or Wi-Fi install remain hard-blocked pending hardware feedback). |
 
 Both profiles require a 60 MiB WBI. Scripts check all 16 non-empty partitions against the local official 2.01 `partinf.conf`. After verifying the config SHA-256 and `/proc/partitions` major/minor and sizes, the session reads `/sys/class/block/nflashaN/{dev,start,size}` via terminal—the latter two in 512-byte sectors (e.g., partition 5 is `180224 / 122880`). User area and both boot areas verify `dev` and `size` independently. Any missing entry, mixed layout, offset mismatch, or size mismatch aborts. Never read pseudo-files directly via Sony FileControl or access `ext_csd`.
 
@@ -85,7 +85,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 
 ## 3. WBI Gate
 
-The steps below apply only to a fully verified `ORIGINAL` body. Stop at Section 2 for `READ_ONLY`.
+The steps below apply only to a fully verified `ORIGINAL` body. For `READ_ONLY` (`1888 / 2 / 2 MiB`), stop at Section 2 for Wi-Fi (WBI write and Wi-Fi install remain disabled; only zero-write LUT probe and `--preflight-only` are enabled in Stage 1).
 
 If `inspect` reports `already-invalid`, you may proceed. Valid WBI requires separate verification and explicit owner authorization before running the write step; stop immediately on an unknown header.
 

@@ -97,8 +97,9 @@ def main():
                     from zv1_storage import observe
                     import itertools
                     tags = itertools.count()
-                    profile, _ = observe(camera, lambda cmd: step(cmd, f'storage{next(tags)}'))
-                    profile.require_installable()
+                    profile, storage = observe(camera, lambda cmd: step(cmd, f'storage{next(tags)}'))
+                    result['storage_profile'] = profile.name
+                    result['storage'] = storage
                     step(f'umask 077; /bin/busybox mkdir -m 700 {directory}', 'mkdir')
                     created = True
                     for index, offset in enumerate(range(0, len(module), 64)):

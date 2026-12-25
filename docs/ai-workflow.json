@@ -358,7 +358,7 @@
         "camera properties differ from 54 / 00 / 09 / 09",
         "differences outside /setting/.etools or B0/B1/WBI copies differ",
         "unknown eMMC profile, missing or mismatched partition starts, sizes or camera identity",
-        "READ_ONLY (1888/2/2 MiB): finish read-only backup, close, restore drivers and review only. Stop before LUT probe, WBI writes or Wi-Fi installation"
+        "READ_ONLY (1888/2/2 MiB): Stage 1 permits read-only double backup, review, zero-write LUT probe, and RAM --preflight-only; stop before persistent LUT install/upgrade, WBI writes, or Wi-Fi installation"
       ]
     },
     {

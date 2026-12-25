@@ -13,7 +13,7 @@
 | 检查项 | 要求 | 说明 |
 | --- | --- | --- |
 | **目标机型与固件** | 第一代 Sony ZV-1，固件 `2.01`（`29114_04.2021031701`） | 不适用 ZV-1 II / ZV-1F / ZV-E10 |
-| **存储规格** | [核对用户区和两个启动区](install-wifi.md#storage) | 1864 / 4 / 4 MiB 可进入安装检查。1888 / 2 / 2 MiB 仅限只读。其他组合停止。 |
+| **存储规格** | [核对用户区和两个启动区](install-wifi.md#storage) | 1864 / 4 / 4 MiB 可进入安装检查。1888 / 2 / 2 MiB 处于阶段 1 只读范围（双备份 + 零持久写入 LUT 探针 / RAM `--preflight-only`；持久写入禁用）。其他组合停止。 |
 | **磁盘空间** | 至少 **12 GiB** 可用空间 | 共用双备份的 8 个原始文件合计 3864 MiB 或 3904 MiB，另为快照、工作区和历史备份预留空间 |
 | **基础软件** | Git、`uv`、Python 3.11+ | 依赖版本锁定在 `uv.lock` |
 | **Windows 专用** | PowerShell 7（`pwsh`）+ 原生 Arm GNU Toolchain（免 WSL），或改用 WSL Ubuntu | 安装原生 `arm-none-eabi-gcc`（加入 `PATH` 或设 `ZVC_ARM_TOOLCHAIN`）即可**纯 Windows 免 WSL 运行**；安装 LUT 还需 MinGW `gcc` 跑两项 C11 宿主机单测 |

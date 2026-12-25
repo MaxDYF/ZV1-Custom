@@ -25,7 +25,7 @@ class Profile(Enum):
 
     def require_installable(self):
         if self is not Profile.ORIGINAL:
-            raise ValueError('1888/2/2 MiB is read-only: stop after backup review')
+            raise ValueError('1888/2/2 MiB is read-only: persistent writes are disabled')
 
 
 def partition_table():
