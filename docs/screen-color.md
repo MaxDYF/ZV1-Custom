@@ -12,7 +12,7 @@
 
 ## 1. Menu Structure (Native 7th Tab 3-Page Navigation · Hardware MENU Step-Back)
 
-The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a Sony-aligned muted-teal folder-tab tri-circle icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
+The plugin safely appends a 7th Custom tab via Sony's native `ViewSettingMenu` with a Sony-aligned deep forest-slate folder-tab custom character icon (`0x0205FF00..02`, `96×64` RGBA4444), **left/right D-pad paging across 3 pages**, dynamic centered page titles (`menu + 0x5470`), bottom 3-dot page indicators (`■ □ □`), and **zero `< Back` filler rows**, preserving all 6 usable rows per page (ASCII layouts and binary hooks in [Menu UI Design & Dev Status](menu-development.md)).
 
 ### 1.1 7th Tab 3-Page Overview
 

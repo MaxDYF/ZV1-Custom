@@ -275,9 +275,11 @@ def test_ui(m,Boot,out):
             assert tab_px[6*96+45]==b_exp and tab_px[20*96+2]==b_exp and tab_px[20*96+88]==b_exp
             assert ((tab_px[10*96+8]>>8)&0xF)>((tab_px[62*96+8]>>8)&0xF)==0
             assert tab_px[62*96+8]==0x000F
-        # Tri-circle emblem has monochrome bright pixels near top ring (45, 16) and bottom rings.
-        top_p=tab_px[16*96+45]
-        assert ((top_p>>12)&0xF)>=12 and ((top_p>>12)&0xF)==((top_p>>8)&0xF)==((top_p>>4)&0xF)
+        # 45x46 full-color RGBA4444 custom character emblem centered at (45, 34):
+        # sage-green hair near top (45, 16) and warm cream face near center (45, 36), opaque.
+        hair_p=tab_px[16*96+45];face_p=tab_px[36*96+45]
+        assert (hair_p&0xF)==0xF and ((hair_p>>8)&0xF)>((hair_p>>12)&0xF)>=7
+        assert (face_p&0xF)==0xF and ((face_p>>12)&0xF)>=((face_p>>8)&0xF)>=((face_p>>4)&0xF)>=11
     for ic_id,(_,rec_ptr,_) in zip(ic_ids[3:],bound_icons[3:]):
         hdr=struct.unpack('<4I',u.mem_read(rec_ptr,16))
         assert hdr[0]==((4<<26)|(ic_id&0x03FFFFFF)) and hdr[1]==0x80000000 and hdr[2]==((40<<16)|64) and hdr[3]==64*40*2

@@ -8,6 +8,14 @@ This page records major feature evolutions, troubleshooting investigations, and 
 
 ---
 
+## 2026-12-25 — Windows QEMU UCRT64 Migration, LUT Mode-Conflict Guard & Tab 7 Custom Character Icon
+
+- **Windows QEMU Build (`UCRT64`) ([Issue #6](https://github.com/MaxDYF/ZV1-Custom/issues/6))**: Migrated `scripts/build_qemu_windows_msys2.ps1` and `.github/workflows/build-qemu.yml` from `MINGW64` to `UCRT64` (`workflow_dispatch`-only, zero third-party DLL Releases) and synchronized bilingual setup/AI docs.
+- **LUT Mode-Conflict Guard ([Issue #7](https://github.com/MaxDYF/ZV1-Custom/issues/7))**: Added pre-entry Creative Style inhibit checks (`view + 0x5BDD48` `isFactorOn(0, 0x16, 3, 1)` & `view + 0x5D1A72` `isInhOn(0, 0, 0xF9)`) displaying in-menu `当前模式不可用` without opening View 32 in incompatible modes (`SCN` / `iAuto` / Picture Effect), plus a defense-in-depth abort state-leak guard on `ViewCreativeStyle::UserIsBootEnable` (`view + 0x865EE0`).
+- **Tab 7 Top-Bar Custom Character Icon**: Updated `build_tab_icon()` in `src/menu/custom_icons.c` to align pixel-for-pixel with Sony stock Tabs 1–6 (`y=0..5` and `local x=0..1, 89..95` transparent; 85 px cell at `x=3..87` centered at screen `x=578`; silver folder-tab border at `y=6, x=2, x=88`; 2×2 Bayer-dithered deep forest-slate gradients; `45×46` full-color RGBA4444 custom character emblem with Sony-style drop shadow using division-free freestanding ARM math, stored in `.data` to preserve executable `PT_LOAD[0]`).
+
+---
+
 ## 2026-12-18 — Read-Only Adaptation for 1888 MiB User Area & Dual 2 MiB Boot Areas
 
 - Added the `READ_ONLY` storage profile in response to [Issue #5](https://github.com/MaxDYF/ZV1-Custom/issues/5). Supports partition-start inspection, snapshots, and double backups, stopping after review. This new layout has not been verified on hardware and installation remains disabled.

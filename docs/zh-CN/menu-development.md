@@ -19,7 +19,7 @@
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│ [📷1] [📷2] [🌐] [▶] [🧰] [★] [ ◎ 三圆滤镜 (青灰标签) ]   │
+│ [📷1] [📷2] [🌐] [▶] [🧰] [★] [ 自定义角色图标 (深青标签) ]│
 ├──────────────────────────────────────────────────────────┤
 │                      自定义 LUT                     1/3 ▶│
 ├──────────────────────────────────────────────────────────┤
@@ -84,12 +84,12 @@
 
 | 模块 / 地址 | 实现说明 | 硬约束 / 门禁 |
 | --- | --- | --- |
-| **自定义图标生成** (`custom_icons.c`) | 挂载 `libObj.so + 0x806548`，动态输出 `type=4` RGBA4444 记录（`0x0205FF00..02` `96×64` 对齐原厂 `y=6..63`/`x=2..88` 顶栏文件夹标签、2×2 Bayer 抖动低饱和青色渐变与单色三圆滤镜徽标；`0x0205FF10..35` `64×40` 徽标），满足 `libObj.so` `w%16==0, h%8==0` 硬件纹理对齐边界 | `orig_img_lookup` 门禁 + 零外部动态库依赖 + 仅 `R_ARM_RELATIVE` |
+| **自定义图标生成** (`custom_icons.c`) | 挂载 `libObj.so + 0x806548`，动态输出 `type=4` RGBA4444 记录（`0x0205FF00..02` `96×64` 对齐原厂 `y=6..63`/`x=2..88` 顶栏文件夹标签、2×2 Bayer 抖动深青灰渐变与 `45×46` 全彩 RGBA4444 自定义角色徽标及投影；`0x0205FF10..35` `64×40` 徽标），满足 `libObj.so` `w%16==0, h%8==0` 硬件纹理对齐边界 | `orig_img_lookup` 门禁 + 零外部动态库依赖 + 仅 `R_ARM_RELATIVE` |
 | **模式冲突与中止兜底** (`0x5BDD48`/`0x5D1A72`/`0x865EE0`) | 进入 View 32 前先校验原厂 `isFactorOn(0, 0x16, 3, 1)` 与 `isInhOn(0, 0, 0xF9)`；通过 `zvc_boot_enable_guard` 挂钩 `ViewCreativeStyle::UserIsBootEnable`（`0x865EE0`），若 `onLoad` 返回 `0` 则恢复 `0xCF8418` 与 `0x8636B0` | `0x5BDD48`/`0x5D1A72` 8 字节只读门禁、`0x865EE0` 10 字节 `gates[]` 与失败全回退 |
 | **View 32 腰带解析** (`0x843DBC`/`0x8447AC`) | `PAS_MenuDataSelectBeltBase` 原通过 `row[6]` 索引 `.rodata` 表；在 `libzvc_preload.so` 内注入 `.hidden %function` 无 PLT 跳板 `zvc_belt_icon_lo/hi`（共用 `belt_override` 19 行指针比对，零 `__aeabi_uidivmod` 依赖），仅在 `g_lv.active==1` 时替换非原生项为 `0x0205FF10..35` | `zvc_belt_binding` 走 `journal_write`，双站点均含 10 字节 `gates[]` 校验与失败全回退 |
 | **硬件 `MENU` 键返回** (`0x2DBBD4`) | 拦截 `ViewSettingMenu` 返回键，子菜单消费并退回上级/恢复原光标，顶级页面直通原厂关闭逻辑 | `orig_menu_back` 8 字节门禁 |
 | **原生标签冻结修复** (`zv1_menu_ui.h`) | 规避原 `0x0204E003` (`AppWidgetBase::InvisibleTextResid` 会调用 `TextSprite::freezeDrawText()`)，改用 `ZV1_STOCK_VISIBLE_RESID (0x0204E0DE)` 并由汇编传递 `r8` (`menu`) 提前缓存 `ctx->last_menu` | 第 2/3 页与全部子菜单动态居中标题与右侧数值 100% 稳定显示 |
-| **12 KiB 菜单区与六文件体积** | `libzvc_preload.so PT_LOAD[0] = 31076 B (≤32768)`，`style_menu.bin = 3760 B (≤4096)`，`lut_view.bin = 7061 B (≤7168)` | 12288 字节空白区全扫描校验 |
+| **12 KiB 菜单区与六文件体积** | `libzvc_preload.so PT_LOAD[0] = 31108 B (≤32768)`，`style_menu.bin = 3760 B (≤4096)`，`lut_view.bin = 7061 B (≤7168)` | 12288 字节空白区全扫描校验 |
 
 ---
 

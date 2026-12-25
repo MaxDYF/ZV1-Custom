@@ -8,6 +8,14 @@
 
 ---
 
+## 2026-12-25 — Windows QEMU UCRT64 迁移、LUT 模式冲突保护与第 7 标签自定义角色图标
+
+- **Windows QEMU 构建迁移至 `UCRT64`（[Issue #6](https://github.com/MaxDYF/ZV1-Custom/issues/6)）**：将 `scripts/build_qemu_windows_msys2.ps1` 与 `.github/workflows/build-qemu.yml` 统一迁移至 `UCRT64`（仅保留个人 `workflow_dispatch`，不发布第三方 DLL Release），并同步更新中英文环境搭建与 AI 文档。
+- **LUT 模式冲突保护（[Issue #7](https://github.com/MaxDYF/ZV1-Custom/issues/7)）**：进入 View 32 前先校验原厂创意风格禁用判定（`view + 0x5BDD48` `isFactorOn(0, 0x16, 3, 1)` 与 `view + 0x5D1A72` `isInhOn(0, 0, 0xF9)`），在 `SCN`、`iAuto` 或“照片效果 开”下原地提示 `当前模式不可用` 且零副作用；同时在 `ViewCreativeStyle::UserIsBootEnable`（`view + 0x865EE0`）加装中止态清理兜底。
+- **第 7 标签顶栏自定义角色图标**：重写 `src/menu/custom_icons.c` 的 `build_tab_icon()`，逐像素对齐索尼原厂 1–6 标签（`y=0..5` 与 `local x=0..1, 89..95` 透明防覆盖第 6 标签边缘；85 px 主体 `x=3..87` 居中于屏幕 `x=578`；`y=6, x=2, x=88` 银灰文件夹边框；2×2 Bayer 抖动深青灰渐变；`45×46` 全彩 RGBA4444 自定义角色徽标与原厂风格投影，纯整数无除法 freestanding ARM 合成且像素数据置于 `.data` 不占用可执行 `PT_LOAD[0]`）。
+
+---
+
 ## 2026-12-18 — 1888 MiB 用户区、双 2 MiB 启动区的只读适配
 
 - 针对 [Issue #5](https://github.com/MaxDYF/ZV1-Custom/issues/5)，新增 `READ_ONLY` 规格。支持检查分区起点、采集快照和双备份，完成复核后停止。新规格尚未真机验证，未开放安装。

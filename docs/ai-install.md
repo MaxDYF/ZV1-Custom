@@ -208,7 +208,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 **Assertions & Cold-Start #1 Verification**:
 - `private/lut-install-01/result.json` must report `status == "installed_waiting_for_activation"`, `persistent_install_completed == true`, and `terminal_disabled == true`.
 - Guide owner: unplug USB → power off until access lamp is out → **remove battery ~30 seconds** → reinsert and power on.
-- Owner confirms: 7th Sony-aligned tri-circle Custom tab 3 pages (`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`) and OFF guidance; View 32 custom wireframe badges, style picker & 7 parameters, save/exit/readback & row shortcuts; `2/3`/`3/3` dual-step calibration, hardware `MENU` step-back, and `常用滤镜` 4-brand slot swap commit; fixed-exposure/WB JPEG decode OK. Record verbatim owner confirmation in `private/activation.json`.
+- Owner confirms: 7th Sony-aligned Custom tab icon & 3 pages (`1/3 自定义 LUT` / `2/3 屏幕色彩` / `3/3 屏幕精调`) and OFF guidance; View 32 custom wireframe badges, style picker & 7 parameters, save/exit/readback & row shortcuts; `2/3`/`3/3` dual-step calibration, hardware `MENU` step-back, and `常用滤镜` 4-brand slot swap commit; fixed-exposure/WB JPEG decode OK. Record verbatim owner confirmation in `private/activation.json`.
 
 ---
 

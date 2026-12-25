@@ -431,7 +431,7 @@
         "owner_steps": [
           "Confirm USB driver restored to USBSTOR / usbstor.inf",
           "Disconnect USB, power off camera, wait for access lamp off, remove battery ~30s, reinsert battery and power on",
-          "Verify native 7th Custom cyan-bar icon and 3 pages (1/3 自定义 LUT / 2/3 屏幕色彩 / 3/3 屏幕精调, 6 rows each, no Back rows), View 32 custom wireframe belt badges + 7 params + shortcuts, dual-step LCD calibration + hardware MENU step-back/auto-commit, and fixed exposure/WB JPEG capture & decode",
+          "Verify native 7th Sony-aligned Custom character tab icon and 3 pages (1/3 自定义 LUT / 2/3 屏幕色彩 / 3/3 屏幕精调, 6 rows each, no Back rows), mode-conflict hint ('当前模式不可用' in SCN/iAuto/Picture Effect), View 32 custom wireframe belt badges + 7 params + shortcuts, dual-step LCD calibration + hardware MENU step-back/auto-commit, and fixed exposure/WB JPEG capture & decode",
           "Record exact owner confirmation and package SHA-256 in private/activation.json"
         ]
       },

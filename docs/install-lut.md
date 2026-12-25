@@ -111,7 +111,7 @@ uv run python tools/flash/install_zv1_lut_upstream.py --root . --research-root .
 ### 4.2 On-Camera Verification Checklist
 
 - **7th Tab 3-Page Native Menu**:
-  - Confirm a 7th **Sony-aligned tri-circle custom icon** appears in the stock `MENU` top bar with left/right 3-page navigation and zero `< Back` rows: `1/3 自定义 LUT` (`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`), `2/3 屏幕色彩` (`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`), `3/3 屏幕精调` (`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`).
+  - Confirm a 7th **Sony-aligned custom character icon** appears in the stock `MENU` top bar with left/right 3-page navigation and zero `< Back` rows: `1/3 自定义 LUT` (`自定义 LUT` / `滤镜强度` / `对比度` / `饱和度` / `高光/阴影` / `常用滤镜`), `2/3 屏幕色彩` (`屏幕校色` / `校色预设` / `对比原色` / `色温` / `色调` / `恢复原屏色彩`), `3/3 屏幕精调` (`饱和度` / `对比度` / `伽马` / `红/绿/蓝增益`).
   - Confirm that entering Page 1 rows 1–5 in modes where Sony disables Creative Style (such as `SCN`, `iAuto`, or Picture Effect On) shows `当前模式不可用` without freezing, and switching back to `P/A/S/M` with Picture Effect Off re-enables View 32 cleanly.
   - Confirm live-view and capture colors remain normal while disabled, and check centered titles, bottom dots (`■ □ □`), and off-state guidance (`先选滤镜` / `--`).
 - **View 32 & LCD Calibration**:
