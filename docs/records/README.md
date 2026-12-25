@@ -16,7 +16,7 @@ This directory archives dated incident investigations, historical failed package
 
 | Date | Document | Current Status | Summary |
 | --- | --- | --- | --- |
-| 2026-12-18 | [eMMC Read-Only Adaptation Verification](2026-12-18-emmc.md) *(zh-CN)* | **Offline verification only** | Full-capacity emulation of both layouts; `1888 / 2 / 2 MiB` restricted to read-only inspection and double backup |
+| 2026-12-18 | [eMMC Read-Only Adaptation Verification](2026-12-18-emmc.md) *(zh-CN)* | **Offline verification only** | Full-capacity emulation of both layouts; `1888 / 2 / 2 MiB` Stage 1 (updated 2026-12-25) permits read-only inspection, double backup, zero-write LUT probe, and RAM `--preflight-only` (all persistent writes remain disabled) |
 | 2026-12-05 | [Network Suspend Conflict Production Fix](2026-12-05-network-suspend-fix.md) *(zh-CN)* | **Current fix / Owner-confirmed resolved** | Moved service & menu mutexes to abstract `AF_UNIX/SOCK_DGRAM`; passed 40 QEMU factory unmount cycles, controlled readback, and driver restore; owner confirmed "问题修复了。" |
 | 2026-12-04 | [Factory Network Suspend & Lock Conflict Investigation](2026-12-04-network-suspend-investigation.md) *(zh-CN)* | Historical investigation (fixed in 12-05) | Executed Sony `libInfraNetInitializer.so` unmount path in QEMU, reproducing 50 `EBUSY` failures from `/tmp_network/zvc-lcd.service.lock` and validating the abstract socket prototype |
 | 2026-12-04 | [Menu & Calibration Lifecycle Fix](2026-12-04-lifecycle-fix.md) *(zh-CN)* | Historical fix build (**failed hardware stability**) | Narrowed MENU hook, added signal exit, pre-write recovery records, `boot_id` binding, and runtime guard; sluggishness recurred across power cycles on camera, retired and replaced by 12-05 |

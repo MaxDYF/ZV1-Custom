@@ -12,6 +12,7 @@ Standalone source repository for custom LUT profiles, LCD screen color calibrati
 
 > [!CAUTION]
 > **Risks & Verification Boundaries**  
+> - **Storage Layout**: Bodies with `1888 MiB` user area and dual `2 MiB` boot areas are in [Stage-1 read-only validation](docs/install-wifi.md#storage) (read-only inspection, double backup, zero-write LUT probe, and RAM `--preflight-only`); all persistent writes remain disabled. See the [Offline Verification Record (in Chinese)](docs/records/2026-12-18-emmc.md).
 > - **Hardware & Brick Risk**: Writing files or modifying settings in camera flash carries brick risk. If an interrupted operation renders USB completely inaccessible, **this project has no verified hardware unbrick implementation for the ZV-1** (see [Recovery & Troubleshooting](docs/recovery.md)).
 > - **Gating Prerequisites**: Ensure stable power, pass all offline gates first, and keep a verified read-only double backup; **stop immediately on any mismatch in version, hash, original bytes, or backup verification**.
 > - **Evolution & Boundaries**: The latest production fix (2026-12-05 network suspend conflict fix, confirmed resolved by the owner) and historical failure records remain publicly documented in the [Changelog](CHANGELOG.md), [ZV-1 Experience & Boundaries](docs/experience.md), and [verification.json](docs/verification.json).
@@ -99,9 +100,10 @@ flowchart TD
 
     S0 --> S1
     S1 -->|"Stop here if hardware not authorized"| S2
-    S2 --> S3A
+    S2 -->|"READ_ONLY · 1888 / 2 / 2 MiB"| STOP["Stage-1 read-only only: double backup, LUT probe & RAM --preflight-only; stop before persistent writes"]
+    S2 -->|"ORIGINAL · LUT / both"| S3A
     S3A -->|"If also installing Wi-Fi"| S3B
-    S2 -->|"If Wi-Fi only"| S3B
+    S2 -->|"ORIGINAL · Wi-Fi only"| S3B
     S3A -->|"If LUT only"| S4
     S3B --> S4
 ```

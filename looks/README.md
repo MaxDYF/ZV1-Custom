@@ -7,7 +7,7 @@ This directory preserves **42 historically adapted `.zvelook` recipes** and **4 
 > [!IMPORTANT]
 > **18-Slot Limit & On-Camera 4-Brand Direct Picker**  
 > The camera's native Custom Creative Style menu supports **at most 18 slots** at once, so the entire catalog cannot be loaded simultaneously.  
-> The default install pack is **`original18` (Original 18)**, while the boot library embeds 26 completely deduplicated independent looks across 4 brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4) so you can swap slots in-camera via `1/3 自定义 LUT → 常用滤镜` (Favorite Looks) and auto-commit atomically with hardware `MENU`; before initial install you can also pick any 1–18 looks with `--ids`.
+> The default install pack is **`original18` (Original 18)**, while the boot library embeds 26 completely deduplicated independent looks across 4 brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4) so you can swap slots in-camera via `1/4 自定义 LUT → 常用滤镜` (Favorite Looks) and auto-commit atomically with hardware `MENU`; before initial install you can also pick any 1–18 looks with `--ids`.
 
 ---
 
@@ -47,7 +47,7 @@ Once `private/looks.bin` is generated, continue with the [LUT Installation Guide
 
 ## 1. Three Built-in Packs (`looks/builtin/`, In-Camera Mixing Supported)
 
-In the 7th menu tab, `1/3 自定义 LUT → 常用滤镜` deduplicates and regroups the three underlying packs into four brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4, 26 unique looks total), allowing per-slot replacement, removal, or reset-to-default with single-transaction `MENU` commit (see [3-Page Menu & 4-Brand Library](../docs/screen-color.md)):
+In the 7th menu tab, `1/4 自定义 LUT → 常用滤镜` deduplicates and regroups the three underlying packs into four brands (Sony 8 / Fujifilm 12 / Ricoh GR 2 / Sigma 4, 26 unique looks total), allowing per-slot replacement, removal, or reset-to-default with single-transaction `MENU` commit (see [4-Page Menu & 4-Brand Library](../docs/screen-color.md)):
 
 | Pack ID | Menu Label | Count | Included Styles | Pack Flag |
 | --- | --- | :---: | --- | --- |

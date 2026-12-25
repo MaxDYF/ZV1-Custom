@@ -114,12 +114,13 @@ flowchart TD
 
 | 目录 / 文件 | 用途说明 | 是否入 Git |
 | --- | --- | :---: |
-| `README.md` / `CHANGELOG.md` | 项目首页与按时间倒序的演进/修复日志 | 是 |
+| `README.md` / `README.zh-CN.md` | 项目首页（英文默认与简体中文镜像） | 是 |
+| `CHANGELOG.md` / `CHANGELOG.zh-CN.md` | 按时间倒序的演进/修复日志（中英双语） | 是 |
 | `AGENTS.md` / `CLAUDE.md` | AI 代理权威执行规范与入口指引 | 是 |
 | `.agents/skills/zv1-oneclick-install/` | 通用 AI Agent 一键安装技能包（`SKILL.md`） | 是 |
 | `.github/copilot-instructions.md` | GitHub Copilot / VS Code 自动上下文规则 | 是 |
-| `docs/` | 安装、准备、恢复、UI 设计、AI 剧本与 `ai-workflow.json` | 是 |
-| `docs/records/` | 全部故障调查、历史失败包、性能基准与正式修复归档 | 是 |
+| `docs/` & `docs/zh-CN/` | 安装、准备、恢复、UI 设计、AI 剧本（英文默认与简体中文镜像）及 `ai-workflow.json` | 是 |
+| `docs/records/` | 全部故障调查、历史失败包、性能基准与正式修复归档（索引双语，日期档案保留中文） | 是 |
 | `looks/` | 42 款去重 `.zvelook` 配方、`catalog.json` 与 `builtin/` 三组内置包 | 是 |
 | `src/menu/` & `src/enhancements/` | 第 7 标签四页菜单、双风格自定义图标、校色后端与未接入的 MTF2 辅助逻辑 | 是 |
 | `tools/` & `scripts/` | 构建、QEMU 验证、真机安装、发布审计与 Windows USB 驱动脚本 | 是 |
