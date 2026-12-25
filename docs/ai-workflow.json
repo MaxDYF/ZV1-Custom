@@ -357,8 +357,7 @@
         "missing tools/wdi/x64/wdi-simple.exe or non-Administrator PowerShell 7 on Windows",
         "camera properties differ from 54 / 00 / 09 / 09",
         "differences outside /setting/.etools or B0/B1/WBI copies differ",
-        "unknown eMMC profile, missing or mismatched partition starts, sizes or camera identity",
-        "READ_ONLY (1888/2/2 MiB): Stage 1 permits read-only double backup, review, zero-write LUT probe, and RAM --preflight-only; stop before persistent LUT install/upgrade, WBI writes, or Wi-Fi installation"
+        "unknown eMMC profile, missing or mismatched partition starts, sizes or camera identity (both ORIGINAL 1864/4/4 and ALT_1888 1888/2/2 may proceed once all 16-partition & backup gates pass; warn owner explicitly on ALT_1888 that this variant has not yet been hardware-verified by maintainers)"
       ]
     },
     {

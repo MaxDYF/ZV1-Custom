@@ -51,7 +51,11 @@ class Installer:
         profile,storage=observe(self.camera,self.run)
         profile.require_installable()
         review(ROOT/'preflight-second',live=storage)
-        self.event('two-pass-backups-verified')
+        extra={'storage_profile':profile.name}
+        if profile.warning:
+            extra['storage_warning']=profile.warning
+            print('WARNING:',profile.warning,file=sys.stderr)
+        self.event('two-pass-backups-verified',**extra)
     def patch_file(self,action,before):
         before_hash,after_hash=(FACTORY,PATCHED) if action=='patch' else (PATCHED,FACTORY)
         if len(before)!=SIZE or sha(before)!=before_hash:raise ValueError('Unknown complete library; no patch')

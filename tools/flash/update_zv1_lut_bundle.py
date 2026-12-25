@@ -260,6 +260,10 @@ def main():
             adapter.check()
             profile,_=observe(camera,adapter.shell)
             profile.require_installable()
+            result['storage_profile']=profile.name
+            if profile.warning:
+                result['storage_warning']=profile.warning
+                print('WARNING:',profile.warning,file=sys.stderr)
             if a.skip_capacity_check:
                 result['capacity_check']=dict(status='skipped_at_user_request')
             else:

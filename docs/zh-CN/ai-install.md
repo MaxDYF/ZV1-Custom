@@ -184,7 +184,7 @@ uv run python tools/fwtool/fwtool.py unpack -f "<固件DAT路径>" -o firmware/z
 ---
 
 > [!IMPORTANT]
-> 检查 `inspect` 返回的 `storage_profile`。`READ_ONLY`（1888 / 2 / 2 MiB）阶段 1 仅允许已授权的只读双备份、离线复核、零持久写入的 LUT 探针（`probe_zv1_lut.py`）和 RAM 预检（`install_zv1_lut_upstream.py --preflight-only`）。关闭会话、恢复驱动并复核输出后停止，禁止进入 LUT 持久安装/升级、WBI 写入或 Wi-Fi 安装。只有 `ORIGINAL`（1864 / 4 / 4 MiB）通过全部检查后可按授权继续持久写入。缺少布局与机身证据的历史备份须保留并重新采集，见[存储规格说明](install-wifi.md#storage)。
+> 检查 `inspect` 返回的 `storage_profile`。`ORIGINAL`（1864 / 4 / 4 MiB）与 `ALT_1888`（1888 / 2 / 2 MiB）在通过全部 16 个官方 2.01 分区起点/长度、双备份与机身标识门禁后，均可按授权继续完整安装流程。遇到 `ALT_1888` 时须向机主明确提示 `storage_warning`（已完成离线与索尼 ZV-1 2.01 原厂内核 + `emmc.ko` QEMU 虚拟机验证，尚未经维护者真机实测；请保持稳定供电并留存完整双备份）。遇任何未知布局或不符立即停止；缺少布局与机身证据的历史备份须保留并重新采集，见[存储规格说明](install-wifi.md#storage)。
 
 ### Stage 3A：LUT 真机探针 → RAM 预检 → 持久安装 → 冷启动 #1
 

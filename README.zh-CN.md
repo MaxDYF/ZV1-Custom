@@ -12,7 +12,7 @@
 
 > [!CAUTION]
 > **风险提示与验证边界**  
-> - **存储规格**　1888 MiB 用户区、双 2 MiB 启动区的机身当前处于[阶段 1 只读验证](docs/zh-CN/install-wifi.md#storage)（仅开放只读核验、双备份、零持久写入 LUT 探针与 RAM `--preflight-only`），所有持久写入保持禁用。详见[离线验证记录](docs/records/2026-12-18-emmc.md)。
+> - **存储规格**：`1864 / 4 / 4 MiB`（`ORIGINAL`）与 `1888 / 2 / 2 MiB`（`ALT_1888`）在通过全部 16 个官方 2.01 分区起点/长度与双备份校验后均可执行完整安装流程（详见 [eMMC 规格说明](docs/zh-CN/install-wifi.md#storage)）。**警告**：`1888 / 2 / 2 MiB` 已完成离线全量模拟与索尼 ZV-1 2.01 原厂内核 + `emmc.ko` QEMU 虚拟机验证，但尚未经过维护者真机实测——刷写前请确保稳定供电、完整留存双备份，遇任何门禁不符立即停止。
 > - **硬件与变砖风险**：向相机闪存写入文件或修改配置存在变砖风险；若操作中断导致 USB 完全不可访问，**本项目没有已验证的 ZV-1 硬件救砖实现**（详见 [恢复与故障处理](docs/zh-CN/recovery.md)）。
 > - **门禁前提**：确保供电稳定，先通过全部离线门禁并保存完整只读双备份；**任一版本、哈希、原字节或备份门禁不匹配时立即停止**。
 > - **演进与边界**：上次实机确认的修复（2026-12-05 网络休眠冲突修复，机主已确认问题修复）与历史失败档案均公开保留于 [更新日志](CHANGELOG.zh-CN.md)、[ZV-1 成功经验与边界](docs/zh-CN/experience.md) 及 [verification.json](docs/verification.json)。
@@ -36,7 +36,7 @@
 | 项目 | 要求与说明 |
 | --- | --- |
 | **相机型号与固件** | 第一代 Sony ZV-1，`/version.txt` 必须为 `29114_04.2021031701`（`2.01`） |
-| **eMMC 用户区 / B0 / B1** | `1864 / 4 / 4 MiB` 可按原流程核验。`1888 / 2 / 2 MiB` 处于[阶段 1 只读验证](docs/zh-CN/install-wifi.md#storage)（双备份 + 零持久写入 LUT 探针 / RAM `--preflight-only`），所有持久写入保持禁用，待实机预检反馈后再评估。其他组合拒绝。 |
+| **eMMC 用户区 / B0 / B1** | `1864 / 4 / 4 MiB`（`ORIGINAL`）与 `1888 / 2 / 2 MiB`（`ALT_1888`）在通过全部 16 个官方 2.01 分区起点/长度与双备份门禁后均可按完整流程安装（见 [eMMC 规格说明](docs/zh-CN/install-wifi.md#storage)）。**提示**：`ALT_1888` 尚未经维护者真机实测，脚本会输出非阻塞风险警告。其他或混合组合一律拒绝。 |
 | **Wi-Fi 支持地区** | 仅限中国大陆（`CN`），且原始属性为 `54 / 00 / 09 / 09` |
 | **主机环境** | **纯 Windows（免 WSL）**：PowerShell 7 + 原生 Arm GNU Toolchain（`arm-none-eabi-*`）+ MinGW `gcc`（仅 LUT 宿主机单测）+ Git + `uv` + Python 3.11+<br>**Windows + WSL**：PowerShell 7 + WSL Ubuntu（未装原生工具链时自动经 WSL 调用）<br>**Linux**：原生 GNU Arm 工具链 + `gcc` + Git + `uv` + Python 3.11+（直接使用 `libusb`） |
 | **磁盘空间** | 至少 **12 GiB** 可用空间（含源码构建与完整双备份约 4+ GiB 余量） |
@@ -100,10 +100,9 @@ flowchart TD
 
     S0 --> S1
     S1 -->|"未授权硬件操作则在此停止"| S2
-    S2 -->|"READ_ONLY · 1888 / 2 / 2 MiB"| STOP["仅允许只读双备份、LUT 探针与 RAM --preflight-only，持久写入前停止"]
-    S2 -->|"ORIGINAL · LUT / 两者"| S3A
+    S2 -->|"ORIGINAL / ALT_1888（附警告）· LUT 或两者"| S3A
     S3A -->|"若同时安装 Wi-Fi"| S3B
-    S2 -->|"ORIGINAL · 仅 Wi-Fi"| S3B
+    S2 -->|"ORIGINAL / ALT_1888（附警告）· 仅 Wi-Fi"| S3B
     S3A -->|"若仅安装 LUT"| S4
     S3B --> S4
 ```

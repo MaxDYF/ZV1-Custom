@@ -16,16 +16,27 @@ MIB = 1024**2
 
 class Profile(Enum):
     ORIGINAL = (1864, 4, 4)
-    READ_ONLY = (1888, 2, 2)
+    ALT_1888 = (1888, 2, 2)
 
     @property
     def sizes(self):
         return dict(zip((*RAW, USER+'2', USER+'10'),
                         (n*MIB for n in (*self.value, 60, 20, 12)), strict=True))
 
+    @property
+    def hardware_verified(self):
+        return self is Profile.ORIGINAL
+
+    @property
+    def warning(self):
+        if self is Profile.ALT_1888:
+            return ('1888/2/2 MiB eMMC variant has not been hardware-verified by maintainers; '
+                    'ensure stable power, keep full double backups, and stop immediately on any mismatch.')
+        return None
+
     def require_installable(self):
-        if self is not Profile.ORIGINAL:
-            raise ValueError('1888/2/2 MiB is read-only: persistent writes are disabled')
+        if not isinstance(self, Profile):
+            raise ValueError('Unsupported ZV-1 storage profile')
 
 
 def partition_table():

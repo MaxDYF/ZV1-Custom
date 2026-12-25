@@ -64,7 +64,7 @@ uv run python tools/build/review_lut.py
 
 ## 2. 备份与真机预检
 
-先检查[存储规格](install-wifi.md#storage)。`1888 / 2 / 2 MiB`（`READ_ONLY`）阶段 1 仅允许已授权的共用只读双备份、离线复核、零持久写入的只读 LUT 探针（`probe_zv1_lut.py`）和 RAM 预检（`install_zv1_lut_upstream.py --preflight-only`），预检复核后停止，不进入持久安装、升级、WBI 写入或 Wi-Fi 安装。原规格 RAM 预检必须传入 `--live-snapshots`，正式安装必须传入对应的 `--backup-evidence`，两个阶段均重验同一机身的共用备份。
+先检查[存储规格](install-wifi.md#storage)。`1864 / 4 / 4 MiB`（`ORIGINAL`）与 `1888 / 2 / 2 MiB`（`ALT_1888`）在通过全部 16 个官方 2.01 分区起点/长度、机身标识与共用双备份核验后，均可按完整流程执行只读探针、RAM 预检（传入 `--live-snapshots`）及持久安装（传入 `--backup-evidence`）。遇到 `ALT_1888` 时工具会输出非阻塞的 `storage_warning`，提示该 eMMC 规格已完成离线与索尼 ZV-1 2.01 原厂内核 + `emmc.ko` QEMU 虚拟机验证但尚未经维护者真机实测——请确保供电稳定、妥善留存完整双备份，遇任何门禁不符立即停止。
 
 1. 先执行 `uv run python tools/build/build_wifi.py` 准备共用备份预检所需的候选元数据（这一步不安装 Wi-Fi）。
 2. 获得机主对 USB 服务操作、备份和 RAM 入口测试的授权后，按 [Wi-Fi 指南第 2 节](install-wifi.md#2-双备份会话) 做完整双备份（目录为 `build_out/wifi/preflight-second`）并关闭会话；这一步并不安装 Wi-Fi。该备份预检面向原厂 Wi-Fi 属性，已修改机身需先检查状态而非重置属性。所有备份只存本地。

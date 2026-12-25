@@ -184,7 +184,7 @@ uv run python tools/fwtool/fwtool.py unpack -f "<firmware_dat_path>" -o firmware
 ---
 
 > [!IMPORTANT]
-> Check `storage_profile` returned by `inspect`. `READ_ONLY` (`1888 / 2 / 2 MiB`) Stage 1 permits authorized read-only double backup, offline review, zero-write LUT probe (`probe_zv1_lut.py`), and RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`) only. Close the session, restore drivers, review outputs, and stop—never proceed to persistent LUT install/upgrade, WBI write, or Wi-Fi installation. Only `ORIGINAL` (`1864 / 4 / 4 MiB`) passing all checks may continue to persistent writes per authorization. Preserve legacy backups lacking geometry/identity evidence and re-capture via a fresh session; see [Storage Layout](install-wifi.md#storage).
+> Check `storage_profile` returned by `inspect`. Both `ORIGINAL` (`1864 / 4 / 4 MiB`) and `ALT_1888` (`1888 / 2 / 2 MiB`) may proceed through the full authorized workflow once all 16 official 2.01 partition starts/sizes, double-backup, and identity gates pass. When `ALT_1888` is detected, clearly relay the `storage_warning` to the owner (verified offline and in a Sony ZV-1 2.01 kernel + `emmc.ko` QEMU VM, not yet hardware-verified by maintainers; keep stable power and full double backups). Stop immediately on any unknown layout or mismatch, preserve legacy backups lacking geometry/identity evidence, and re-capture via a fresh session; see [Storage Layout](install-wifi.md#storage).
 
 ### Stage 3A: LUT Probe → RAM Preflight → Persistent Install → Cold Start #1
 

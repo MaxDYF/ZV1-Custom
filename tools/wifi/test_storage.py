@@ -111,14 +111,16 @@ class StorageTest(unittest.TestCase):
             camera = FakeCamera(profile)
             self.assertIs(observe(camera,camera.run)[0],profile)
             self.assertEqual(settings_body(camera.image),body_digest(SERIAL))
-        Profile.ORIGINAL.require_installable()
-        with self.assertRaises(ValueError):
-            Profile.READ_ONLY.require_installable()
+            profile.require_installable()
+        self.assertTrue(Profile.ORIGINAL.hardware_verified)
+        self.assertIsNone(Profile.ORIGINAL.warning)
+        self.assertFalse(Profile.ALT_1888.hardware_verified)
+        self.assertIn('1888/2/2 MiB',Profile.ALT_1888.warning)
 
     def test_reject_maps(self):
         table = partition_table()
         self.assertEqual(len(table),16)
-        data = FakeCamera(Profile.READ_ONLY).partitions
+        data = FakeCamera(Profile.ALT_1888).partitions
         for bad in (data.replace('1933312','1908736'), data.replace('2048 nflashaB0','4096 nflashaB0'),
                     data.replace('2048 nflashaB1','4096 nflashaB1'), data.replace('307200','1'),
                     data.replace('61440','61439'), data+'\n252 8 1 nflasha8',
@@ -127,7 +129,7 @@ class StorageTest(unittest.TestCase):
                 identify(bad,table)
 
     def test_reject_wrong_start_or_truncation(self):
-        camera = FakeCamera(Profile.READ_ONLY)
+        camera = FakeCamera(Profile.ALT_1888)
         original = camera.geometry
         for bad in (original.replace('180224','180225'),original.replace('1490944','1490945'),
                     original.replace('252:2\n','252:1\n'),original[:-1],original+'\n1'):
@@ -142,7 +144,7 @@ class StorageTest(unittest.TestCase):
         self.assertNotEqual(body_digest(b'body'),settings_body(settings()[0]))
 
     def test_reject_wrong_version_before_geometry(self):
-        camera = FakeCamera(Profile.READ_ONLY)
+        camera = FakeCamera(Profile.ALT_1888)
         calls = []
         def wrong_version(cmd):
             calls.append(cmd)
@@ -161,7 +163,7 @@ class StorageTest(unittest.TestCase):
                 review(p)
 
     def test_new_boot_and_short_read(self):
-        camera = FakeCamera(Profile.READ_ONLY)
+        camera = FakeCamera(Profile.ALT_1888)
         path = USER+'B0'
         self.assertEqual(read_file(camera,path,io.BytesIO(),2*MIB,profile=camera.profile),2*MIB)
         for size,profile in ((4*MIB,camera.profile),(2*MIB,None),(2*MIB,Profile.ORIGINAL)):
@@ -182,27 +184,20 @@ class StorageTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify_copies(p,dict(copies=[copy,dict(copy,file=name)]),4)
 
-    def test_wifi_rejects_before_install(self):
-        camera = FakeCamera(Profile.READ_ONLY)
-        installer = Installer.__new__(Installer)
-        installer.camera,installer.run = camera,camera.run
-        with self.assertRaisesRegex(ValueError,'read-only'):
-            installer.require_backups()
-
-    def test_stage1_read_only_write_guards_intact(self):
+    def test_wifi_and_flash_install_gates_intact(self):
         repo = preflight.REPO
         probe_src = (repo/'tools/flash/probe_zv1_lut.py').read_text(encoding='utf-8')
         self.assertIn('observe(', probe_src)
-        self.assertNotIn('require_installable()', probe_src)
-        install_src = (repo/'tools/flash/install_zv1_lut_upstream.py').read_text(encoding='utf-8')
-        self.assertIn('if not a.preflight_only:\n                profile.require_installable()', install_src)
-        self.assertIn('require_installable=not a.preflight_only', install_src)
-        for rel in ('tools/flash/wbi.py', 'tools/flash/update_zv1_lut_bundle.py', 'tools/wifi/install_actions.py'):
-            self.assertIn('require_installable()', (repo/rel).read_text(encoding='utf-8'), rel)
+        for rel in ('tools/flash/install_zv1_lut_upstream.py', 'tools/flash/wbi.py',
+                    'tools/flash/update_zv1_lut_bundle.py', 'tools/wifi/install_actions.py'):
+            src = (repo/rel).read_text(encoding='utf-8')
+            self.assertIn('observe(', src, rel)
+            self.assertIn('require_installable()', src, rel)
+            self.assertIn('storage_warning', src, rel)
 
     @unittest.skipUnless(FULL,'use --full for full-size simulated USB sessions')
     def test_sessions(self):
-        for profile in (Profile.READ_ONLY,Profile.ORIGINAL):
+        for profile in (Profile.ALT_1888,Profile.ORIGINAL):
             with self.subTest(profile=profile), tempfile.TemporaryDirectory(dir=preflight.OUT) as tmp:
                 p = Path(tmp)/'simulation'
                 camera = FakeCamera(profile)
@@ -221,26 +216,36 @@ class StorageTest(unittest.TestCase):
                 self.assertEqual(camera.reads,[path for path in RAW for _ in range(2)])
                 result = review(p)
                 self.assertEqual(result['storage_profile'],profile.name)
+                self.assertEqual(result['hardware_verified_layout'],profile.hardware_verified)
                 self.assertTrue(result['no_unexplained_differences'])
+                if profile is Profile.ALT_1888:
+                    self.assertIn('storage_warning',result)
+                else:
+                    self.assertNotIn('storage_warning',result)
                 (p/REPORT).write_text(json.dumps(result))
                 live = observe(camera,camera.run)[1]
-                if profile is Profile.READ_ONLY:
-                    with self.assertRaisesRegex(ValueError,'read-only'):
-                        review(p,live=live)
-                    self.assertEqual(review(p,live=live,require_installable=False),result)
-                    camera.serial = b'body'
-                    with self.assertRaisesRegex(ValueError,'Different camera'):
-                        review(p,live=observe(camera,camera.run)[1],require_installable=False)
-                else:
-                    self.assertEqual(review(p,live=live),result)
-                    camera.serial = b'body'
-                    with self.assertRaisesRegex(ValueError,'Different camera'):
-                        review(p,live=observe(camera,camera.run)[1])
+                self.assertEqual(review(p,live=live),result)
+                installer = Installer.__new__(Installer)
+                installer.camera,installer.run = camera,camera.run
+                events = []
+                installer.event = lambda kind,**kw: events.append((kind,kw))
+                with patch('install_actions.ROOT',p.parent), patch('install_actions.review',wraps=review):
+                    backup_dir = p.parent/'preflight-second'
+                    p.rename(backup_dir)
+                    try:
+                        installer.require_backups()
+                    finally:
+                        backup_dir.rename(p)
+                self.assertEqual(events[0][0],'two-pass-backups-verified')
+                self.assertEqual(events[0][1]['storage_profile'],profile.name)
+                camera.serial = b'body'
+                with self.assertRaisesRegex(ValueError,'Different camera'):
+                    review(p,live=observe(camera,camera.run)[1])
                 with (p/'nflashaB0-2.bin').open('rb+') as stream:
                     stream.truncate(1024)
                 with self.assertRaises(ValueError):
                     review(p)
-                print(profile.name,'8 simulated raw reads, review and refusal checks passed',flush=True)
+                print(profile.name,'8 simulated raw reads, install gates and refusal checks passed',flush=True)
 
 
 if __name__ == '__main__':

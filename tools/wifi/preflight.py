@@ -77,6 +77,9 @@ def session(output, installed_wifi, manifest, connect):
                 memory=run('cat /proc/meminfo')
                 state['inspection']={'mounts':mounts,'partitions':partitions,'properties':props,'hashes':hashes,'wbi_status':wbi,'wbi_header_hex':header_bytes.hex(),'warmboot_markers':markers,'memory':memory}
                 state['inspection'].update(storage_profile=profile.name,geometry=storage['geometry'])
+                if profile.warning:
+                    state['inspection']['storage_warning']=profile.warning
+                    print('WARNING:',profile.warning,file=sys.stderr)
                 save();return state['inspection']
             def snapshots():
                 if 'snapshots' in state:raise ValueError('Preserve existing snapshots; do not overwrite')

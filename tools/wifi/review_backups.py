@@ -11,7 +11,7 @@ sys.path[:0] = [str(REPO/'tools'/name) for name in ('flash', 'fwtool', 'Sony-PMC
 from fwtool.archive.fat import readFat
 from backup_integrity import verify_copies
 from read_only_state import verify_state
-from zv1_storage import (MIB, RAW, USER, VERSION, Profile, check_geometry, identify,
+from zv1_storage import (MIB, RAW, USER, VERSION, check_geometry, identify,
                          partition_table, settings_body)
 
 DEFAULT = REPO/'build_out/wifi/preflight-second'
@@ -153,10 +153,12 @@ def review(directory, *, live=None, require_installable=True):
         raise ValueError('Unknown or changed WBI header')
     paths = [directory/c['file'] for c in state['backups'][USER]['copies']]
     result = compare_users(paths, profile.sizes[USER], storage['body_sha256'], hashes[USER+'5'][0])
-    result.update(storage_profile=profile.name, read_only=profile is Profile.READ_ONLY,
+    result.update(storage_profile=profile.name, hardware_verified_layout=profile.hardware_verified,
                   body_sha256=storage['body_sha256'], device_hashes=hashes, sha256_copies=hashes[USER],
                   all_other_partitions_byte_identical=True, live_snapshots_not_atomic=True,
                   no_unexplained_differences=True)
+    if profile.warning:
+        result['storage_warning'] = profile.warning
     if live is not None and result != json.loads((directory/REPORT).read_bytes()):
         raise ValueError('Saved review differs from current backup evidence')
     return result

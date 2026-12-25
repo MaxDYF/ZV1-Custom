@@ -13,7 +13,7 @@ This guide covers preparing the host build environment, unpacking your own **ZV-
 | Check | Requirement | Notes |
 | --- | --- | --- |
 | **Target Model & Firmware** | First-generation Sony ZV-1, firmware `2.01` (`29114_04.2021031701`) | Does not apply to ZV-1 II / ZV-1F / ZV-E10 |
-| **Storage Layout** | [Verify user area and both boot areas](install-wifi.md#storage) | `1864 / 4 / 4 MiB` may proceed to install checks. `1888 / 2 / 2 MiB` is Stage-1 read-only (double backup + zero-write LUT probe / RAM `--preflight-only`; persistent writes disabled). Other layouts stop. |
+| **Storage Layout** | [Verify user area and both boot areas](install-wifi.md#storage) | Both `1864 / 4 / 4 MiB` (`ORIGINAL`) and `1888 / 2 / 2 MiB` (`ALT_1888`, emits warning as unverified on physical hardware by maintainers) may proceed once all 16 official partition starts/sizes pass. Other/mixed layouts stop. |
 | **Disk Space** | At least **12 GiB** free space | The 8 raw files of a shared double backup total 3864 MiB or 3904 MiB, plus room for snapshots, workspace, and historical backups |
 | **Base Tools** | Git, `uv`, Python 3.11+ | Dependencies are pinned in `uv.lock` |
 | **Windows Specific** | PowerShell 7 (`pwsh`) + native Arm GNU Toolchain (no WSL), or WSL Ubuntu | Installing native `arm-none-eabi-gcc` (in `PATH` or `ZVC_ARM_TOOLCHAIN`) enables **pure-Windows execution without WSL**; LUT builds also need MinGW `gcc` for two C11 host unit tests |

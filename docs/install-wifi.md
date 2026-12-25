@@ -28,12 +28,12 @@ uv run python tools/build/build_wifi.py
 
 <a id="storage"></a>
 
-### eMMC Layout & Read-Only Scope
+### eMMC Layout & Verification
 
 | User / B0 / B1 (MiB) | `inspect` `storage_profile` | Action After Review |
 | --- | --- | --- |
-| 1864 / 4 / 4 | `ORIGINAL` | May proceed under owner authorization once all gates pass. New checks still require on-camera regression. |
-| 1888 / 2 / 2 | `READ_ONLY` | Stage 1 read-only only: run `inspect → snapshots → backup → close` + offline review, and optionally zero-write LUT probe (`probe_zv1_lut.py`) + RAM-only preflight (`install_zv1_lut_upstream.py --preflight-only`). Stop before any persistent write (LUT install/upgrade, WBI write, or Wi-Fi install remain hard-blocked pending hardware feedback). |
+| 1864 / 4 / 4 | `ORIGINAL` | Hardware-verified layout; may proceed through the full LUT/Wi-Fi/WBI workflow under owner authorization once all gates pass. |
+| 1888 / 2 / 2 | `ALT_1888` | May proceed through the full LUT/Wi-Fi/WBI workflow once all 16 official 2.01 partition starts/sizes, identity, and double-backup checks pass. **Warning (`storage_warning`)**: verified offline and in a Sony ZV-1 2.01 kernel + `emmc.ko` QEMU VM, not yet hardware-verified by maintainers—ensure stable power, preserve full double backups, and stop immediately on any mismatch. |
 
 Both profiles require a 60 MiB WBI. Scripts check all 16 non-empty partitions against the local official 2.01 `partinf.conf`. After verifying the config SHA-256 and `/proc/partitions` major/minor and sizes, the session reads `/sys/class/block/nflashaN/{dev,start,size}` via terminal—the latter two in 512-byte sectors (e.g., partition 5 is `180224 / 122880`). User area and both boot areas verify `dev` and `size` independently. Any missing entry, mixed layout, offset mismatch, or size mismatch aborts. Never read pseudo-files directly via Sony FileControl or access `ext_csd`.
 
@@ -85,7 +85,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 
 ## 3. WBI Gate
 
-The steps below apply only to a fully verified `ORIGINAL` body. For `READ_ONLY` (`1888 / 2 / 2 MiB`), stop at Section 2 for Wi-Fi (WBI write and Wi-Fi install remain disabled; only zero-write LUT probe and `--preflight-only` are enabled in Stage 1).
+The steps below apply to fully verified `ORIGINAL` (`1864 / 4 / 4 MiB`) and `ALT_1888` (`1888 / 2 / 2 MiB`) bodies whose 16-partition starts/sizes and double backups passed Section 2. On `ALT_1888`, heed the printed `storage_warning` (variant not yet hardware-verified by maintainers), keep stable power and complete double backups, and stop immediately on any mismatch.
 
 If `inspect` reports `already-invalid`, you may proceed. Valid WBI requires separate verification and explicit owner authorization before running the write step; stop immediately on an unknown header.
 

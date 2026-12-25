@@ -28,12 +28,12 @@ uv run python tools/build/build_wifi.py
 
 <a id="storage"></a>
 
-### eMMC 布局和只读范围
+### eMMC 布局和分区核验
 
 | 用户区 / B0 / B1（MiB） | `inspect` 的 `storage_profile` | 复核后的处理 |
 | --- | --- | --- |
-| 1864 / 4 / 4 | `ORIGINAL` | 所有门禁通过后可按授权继续。新增检查仍需真机回归。 |
-| 1888 / 2 / 2 | `READ_ONLY` | 阶段 1 只读验证范围：完成 `inspect → snapshots → backup → close` 与离线复核后，可继续执行零持久写入的 LUT 只读探针（`probe_zv1_lut.py`）与 RAM 预检（`install_zv1_lut_upstream.py --preflight-only`）。任何持久写入（LUT 持久安装/升级、WBI 写入、Wi-Fi 安装）保持硬拒绝，待实机预检反馈后再评估下一阶段。 |
+| 1864 / 4 / 4 | `ORIGINAL` | 已实机验证规格；所有门禁通过后可按授权执行完整 LUT / Wi-Fi / WBI 安装流程。 |
+| 1888 / 2 / 2 | `ALT_1888` | 通过全部 16 个官方 2.01 分区起点/长度、机身标识与双备份核验后，可执行完整 LUT / Wi-Fi / WBI 安装流程。**警告（`storage_warning`）**：已完成离线与索尼 ZV-1 2.01 原厂内核 + `emmc.ko` QEMU 虚拟机验证，尚未经维护者真机实测——请确保供电稳定、完整留存双备份，遇任何门禁不符立即停止。 |
 
 两种规格都要求 WBI 为 60 MiB。脚本按本地官方 2.01 的 `partinf.conf` 核对 16 个非空分区。先校验配置文件 SHA-256 和 `/proc/partitions` 的设备号、容量，再用终端读取 `/sys/class/block/nflashaN/{dev,start,size}`。后两项以 512 字节扇区计，例如 5 号分区为 `180224 / 122880`。用户区和两个启动区单独核对 `dev` 和 `size`。任何缺项、混搭、偏移或容量不符都停止。严禁用 FileControl 直接读伪文件或访问 `ext_csd`。
 
@@ -85,7 +85,7 @@ pwsh -File scripts/restore_camera_drivers.ps1
 
 ## 3. WBI 门禁
 
-以下步骤仅适用于通过完整复核的 `ORIGINAL`。遇到 `READ_ONLY`（`1888 / 2 / 2 MiB`）请在 Wi-Fi 路径停在第 2 节（WBI 写入与 Wi-Fi 安装保持禁用；阶段 1 仅开放零持久写入的 LUT 探针与 `--preflight-only`）。
+以下步骤适用于通过第 2 节全部 16 分区与双备份复核的 `ORIGINAL`（`1864 / 4 / 4 MiB`）与 `ALT_1888`（`1888 / 2 / 2 MiB`）机身。遇到 `ALT_1888` 时请留意脚本输出的 `storage_warning`（该规格尚未经维护者真机实测），确保供电稳定并妥善留存完整双备份，遇任何异常立即停止。
 
 `inspect` 返回 `already-invalid` 可继续。有效 WBI 需要单独核对后，在机主授权范围内执行以下操作；遇到未知头立即停止。
 

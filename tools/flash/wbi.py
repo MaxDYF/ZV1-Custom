@@ -24,6 +24,9 @@ def connected(camera):
   if run('cat /version.txt')!='29114_04.2021031701':raise ValueError('Unknown version')
   profile,storage=observe(camera,run)
   result['storage_profile']=profile.name
+  if profile.warning:
+   result['storage_warning']=profile.warning
+   print('WARNING:',profile.warning,file=sys.stderr)
   if a.write:
    profile.require_installable()
    sys.path.insert(0,str(r/'tools/wifi'))
@@ -40,7 +43,7 @@ def connected(camera):
   hashes=[]
   for n in (1,2):
    path=a.output/f'wbi-{n}.bin'
-   with path.open('xb') as f:read_file(camera.dev,'/dev/nflasha5',f,62914560,240)
+   with path.open('xb') as f:read_file(camera.dev,'/dev/nflasha5',f,62914560,240,profile=profile)
    with path.open('rb') as f:hashes.append(hashlib.file_digest(f,'sha256').hexdigest())
   if hashes[0]!=hashes[1]:raise ValueError('WBI backup copies differ')
   if not any(len(v)==6 and v[1]=='/tmp_network' and v[2]=='tmpfs' and 'rw' in v[3].split(',') for v in [line.split() for line in run('cat /proc/mounts').splitlines()]):raise ValueError('RAM mount mismatch')
@@ -51,7 +54,7 @@ def connected(camera):
   run('busybox chmod 700 '+directory+'/ud_wbi_drop.elf')
   run('cd '+directory+' && ./ud_wbi_drop.elf partinf.conf')
   after=a.output/'wbi-after.bin'
-  with after.open('xb') as f:read_file(camera.dev,'/dev/nflasha5',f,62914560,240)
+  with after.open('xb') as f:read_file(camera.dev,'/dev/nflasha5',f,62914560,240,profile=profile)
   with after.open('rb') as f,(a.output/'wbi-1.bin').open('rb') as before:
    if f.read(512)!=bytes(512):raise ValueError('Invalidation failed')
    before.seek(512)

@@ -13,7 +13,7 @@ Complete documentation index for the first-generation **Sony ZV-1 (firmware `2.0
 | Document | Contents |
 | --- | --- |
 | [Environment & Firmware Setup](setup.md) | Host dependencies, official firmware unpack & SHA-256 fingerprints, Windows USB drivers (`0C1A`/`0336`), and QEMU setup |
-| [eMMC Layout & Read-Only Check](install-wifi.md#storage) | Shared across LUT and Wi-Fi. `1888 / 2 / 2 MiB` is Stage-1 read-only (double backup + zero-write LUT probe / RAM `--preflight-only`; persistent writes disabled); see [Offline Verification Record (in Chinese)](records/2026-12-18-emmc.md) |
+| [eMMC Layout & Verification](install-wifi.md#storage) | Shared across LUT and Wi-Fi. Supports both `1864 / 4 / 4 MiB` (`ORIGINAL`) and `1888 / 2 / 2 MiB` (`ALT_1888`, emits unverified-hardware warning) once all 16 official partition starts/sizes pass; see [Offline Verification Record (in Chinese)](records/2026-12-18-emmc.md) |
 | [Custom LUT Installation](install-lut.md) | Offline build, native QEMU gate, read-only probe, RAM preflight, persistent install, cold-start check, and full upgrade |
 | [5GHz Wi-Fi Installation](install-wifi.md) | Double-backup session (`preflight-second`), WBI gate, scoped authorized write, cold start, radio check, and rollback |
 | [Adapted LUT Catalog](../looks/README.md) | Three built-in packs (`original18` / `sigma4` / `fuji12`), historical 18, limited recipes, and compatibility aliases |
